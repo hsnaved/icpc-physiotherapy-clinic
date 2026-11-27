@@ -4,5 +4,6 @@ from app.models.pain_condition import PainCondition
 from app.models.service import Service
 from app.models.doctor import Doctor
 from app.models.availability_rule import AvailabilityRule
+from app.models.availability_slot import AvailabilitySlot
 
 __all__ = ["User", "Patient", "PainCondition", "Service", "Doctor"]
