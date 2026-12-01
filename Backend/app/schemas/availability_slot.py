@@ -22,7 +22,7 @@ class SlotGenerationResponse(BaseModel):
     availability_rule_id: int
     slots_created: int
     old_slots_deactivated: int
-    booked_slots_preserved: int
+    occupied_slots_preserved: int
 
 
 class SlotBlockResponse(BaseModel):

@@ -100,7 +100,10 @@ def generate_slots_for_rule(
             select(AvailabilitySlot).where(
                 AvailabilitySlot.availability_rule_id == rule_id,
                 AvailabilitySlot.is_active.is_(True),
-                AvailabilitySlot.status != SlotStatus.BOOKED,
+                AvailabilitySlot.status.in_([
+                    SlotStatus.AVAILABLE,
+                    SlotStatus.BLOCKED,
+                ]),
             )
         ).all()
 
@@ -202,11 +205,14 @@ def generate_slots_for_rule(
             "availability_rule_id": rule_id,
             "slots_created": len(slots_to_create),
             "old_slots_deactivated": old_slots_deactivated,
-            "booked_slots_preserved": sum(
-                1
-                for slot in existing_slots
-                if slot.availability_rule_id == rule_id
-                and slot.status == SlotStatus.BOOKED
+            "occupied_slots_preserved": sum(
+                    1
+                    for slot in existing_slots
+                    if slot.availability_rule_id == rule_id
+                    and slot.status in [
+                        SlotStatus.PENDING,
+                        SlotStatus.BOOKED,
+                    ]
             ),
         }
 
@@ -286,9 +292,13 @@ def block_slot(
     if not slot or not slot.is_active:
         raise LookupError("Active slot not found.")
 
-    if slot.status == SlotStatus.BOOKED:
+    if slot.status in [
+        SlotStatus.PENDING,
+        SlotStatus.BOOKED,
+    ]:
         raise ValueError(
-            "A booked slot cannot be blocked. Cancel or reschedule its booking first."
+            "A pending or booked slot cannot be blocked. "
+            "Resolve its booking first."
         )
 
     if slot.status == SlotStatus.BLOCKED:
