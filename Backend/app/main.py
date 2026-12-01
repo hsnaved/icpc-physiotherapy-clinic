@@ -12,6 +12,7 @@ from app.routers.availability_rule import router as availability_rule_router
 from app.routers.availability_slot import router as availability_slot_router
 from app.routers.booking import router as booking_router
 from app.routers.clinic_setting import router as clinic_setting_router
+from app.routers.patient_profile import router as patient_router
 
 from app.services.booking_scheduler import (
     start_booking_scheduler,
@@ -42,6 +43,7 @@ app.include_router(availability_rule_router)
 app.include_router(availability_slot_router)
 app.include_router(booking_router)
 app.include_router(clinic_setting_router)
+app.include_router(patient_router)
 
 
 @app.get("/health", tags=["Health"])

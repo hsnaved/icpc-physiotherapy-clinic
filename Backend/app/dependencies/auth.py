@@ -68,3 +68,16 @@ def get_current_admin(
         )
 
     return current_user
+
+
+def get_current_customer(
+    current_user: User = Depends(get_current_user),
+) -> User:
+
+    if current_user.role != UserRole.CUSTOMER:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Customer access required",
+        )
+
+    return current_user
