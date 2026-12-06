@@ -5,12 +5,20 @@ from sqlalchemy.orm import Session
 from app.db.session import get_db
 from app.dependencies.auth import get_current_user
 from app.models.user import User
+
 from app.schemas.auth import (
     SignupRequest,
     LoginRequest,
     AuthResponse,
+    ChangePasswordRequest,
+    ChangePasswordResponse,
 )
-from app.services.auth_service import signup, login
+
+from app.services.auth_service import (
+    signup,
+    login,
+    change_password,
+)
 
 
 router = APIRouter(
@@ -30,6 +38,7 @@ def register(
 ):
     try:
         return signup(db, data)
+
     except ValueError as error:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -47,6 +56,7 @@ def authenticate(
 ):
     try:
         return login(db, data)
+
     except ValueError as error:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -65,3 +75,26 @@ def get_profile(
         "role": current_user.role,
         "is_active": current_user.is_active,
     }
+
+
+@router.patch(
+    "/change-password",
+    response_model=ChangePasswordResponse,
+)
+def update_password(
+    data: ChangePasswordRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    try:
+        return change_password(
+            db=db,
+            current_user=current_user,
+            data=data,
+        )
+
+    except ValueError as error:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(error),
+        )

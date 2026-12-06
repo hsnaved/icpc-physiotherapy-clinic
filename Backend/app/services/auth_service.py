@@ -11,6 +11,7 @@ from app.core.security import (
     verify_password,
     create_access_token,
 )
+from app.schemas.auth import ChangePasswordRequest
 
 
 
@@ -97,3 +98,42 @@ def login(db: Session, data: LoginRequest):
         "access_token": token,
         "token_type": "bearer",
     }
+
+
+def change_password(
+    db: Session,
+    current_user: User,
+    data: ChangePasswordRequest,
+):
+    # 1. Check whether the account has a password.
+    # Google-only accounts may not have one.
+    if not current_user.password_hash:
+        raise ValueError(
+            "This account does not have a password. "
+            "Please use your registered login method."
+        )
+
+    # 2. Verify the existing password.
+    if not verify_password(
+        data.current_password,
+        current_user.password_hash,
+    ):
+        raise ValueError("Current password is incorrect")
+
+    # 3. Hash the new password.
+    new_password_hash = hash_password(data.new_password)
+
+    # 4. Update the user's password.
+    current_user.password_hash = new_password_hash
+
+    # 5. Save the change.
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+
+    return {
+        "message": "Password changed successfully"
+    }
+
