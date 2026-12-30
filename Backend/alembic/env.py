@@ -1,3 +1,7 @@
+"""ICPC physiotherapy clinic backend module: alembic > env.
+
+This module contains the implementation for this backend area and exposes its public symbols for use by other application components."""
+
 from logging.config import fileConfig
 import sys
 from pathlib import Path
@@ -21,6 +25,11 @@ target_metadata = Base.metadata
 
 
 def run_migrations_offline() -> None:
+    """Run migrations offline.
+
+    Returns:
+        None: The result produced by this operation.
+    """
     context.configure(
         url=settings.database_url,
         target_metadata=target_metadata,
@@ -33,6 +42,11 @@ def run_migrations_offline() -> None:
 
 
 def run_migrations_online() -> None:
+    """Run migrations online.
+
+    Returns:
+        None: The result produced by this operation.
+    """
     connectable = engine_from_config(
         config.get_section(config.config_ini_section, {}),
         prefix="sqlalchemy.",

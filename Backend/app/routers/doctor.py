@@ -1,3 +1,7 @@
+"""ICPC physiotherapy clinic backend module: app > routers > doctor.
+
+This module contains the implementation for this backend area and exposes its public symbols for use by other application components."""
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
@@ -35,6 +39,16 @@ def add_doctor(
     db: Session = Depends(get_db),
     current_admin: User = Depends(get_current_admin)
 ):
+    """Add doctor.
+
+    Args:
+        data (DoctorCreate): The data value supplied by the caller.
+        db (Session): The db value supplied by the caller.
+        current_admin (User): The current admin value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+    """
     return create_doctor(db, data)
 
 
@@ -43,6 +57,14 @@ def add_doctor(
     response_model=list[DoctorResponse]
 )
 def list_doctors(db: Session = Depends(get_db)):
+    """List doctors.
+
+    Args:
+        db (Session): The db value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+    """
     return get_doctors(db, active_only=True)
 
 
@@ -54,6 +76,15 @@ def list_all_doctors(
     db: Session = Depends(get_db),
     current_admin: User = Depends(get_current_admin)
 ):
+    """List all doctors.
+
+    Args:
+        db (Session): The db value supplied by the caller.
+        current_admin (User): The current admin value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+    """
     return get_doctors(db, active_only=False)
 
 
@@ -65,6 +96,18 @@ def get_doctor(
     doctor_id: int,
     db: Session = Depends(get_db)
 ):
+    """Retrieve doctor.
+
+    Args:
+        doctor_id (int): The doctor id value supplied by the caller.
+        db (Session): The db value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+
+    Raises:
+        HTTPException: If the operation cannot complete because of an invalid state or input.
+    """
     doctor = get_doctor_by_id(db, doctor_id)
 
     if not doctor or not doctor.is_active:
@@ -86,6 +129,20 @@ def edit_doctor(
     db: Session = Depends(get_db),
     current_admin: User = Depends(get_current_admin)
 ):
+    """Perform the edit doctor operation.
+
+    Args:
+        doctor_id (int): The doctor id value supplied by the caller.
+        data (DoctorUpdate): The data value supplied by the caller.
+        db (Session): The db value supplied by the caller.
+        current_admin (User): The current admin value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+
+    Raises:
+        HTTPException: If the operation cannot complete because of an invalid state or input.
+    """
     try:
         return update_doctor(db, doctor_id, data)
     except LookupError as e:
@@ -110,6 +167,20 @@ def change_doctor_status(
     db: Session = Depends(get_db),
     current_admin: User = Depends(get_current_admin)
 ):
+    """Perform the change doctor status operation.
+
+    Args:
+        doctor_id (int): The doctor id value supplied by the caller.
+        data (DoctorStatusUpdate): The data value supplied by the caller.
+        db (Session): The db value supplied by the caller.
+        current_admin (User): The current admin value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+
+    Raises:
+        HTTPException: If the operation cannot complete because of an invalid state or input.
+    """
     try:
         return update_doctor_status(
             db, doctor_id, data.is_active

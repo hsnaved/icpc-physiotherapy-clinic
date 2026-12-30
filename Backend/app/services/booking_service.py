@@ -1,3 +1,7 @@
+"""ICPC physiotherapy clinic backend module: app > services > booking service.
+
+This module contains the implementation for this backend area and exposes its public symbols for use by other application components."""
+
 
 from datetime import datetime, timedelta, timezone
 from math import ceil
@@ -36,10 +40,26 @@ CANCELLED_DASHBOARD_STATUSES = (
 
 
 def utc_now():
+    """Perform the utc now operation.
+
+    Returns:
+        The result produced by this operation.
+    """
     return datetime.now(timezone.utc)
 
 
 def get_clinic_settings(db: Session) -> ClinicSetting:
+    """Retrieve clinic settings.
+
+    Args:
+        db (Session): The db value supplied by the caller.
+
+    Returns:
+        ClinicSetting: The result produced by this operation.
+
+    Raises:
+        RuntimeError: If the operation cannot complete because of an invalid state or input.
+    """
     settings = db.get(ClinicSetting, 1)
 
     if not settings:
@@ -51,6 +71,17 @@ def get_clinic_settings(db: Session) -> ClinicSetting:
 
 
 def get_clinic_timezone(db: Session):
+    """Retrieve clinic timezone.
+
+    Args:
+        db (Session): The db value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+
+    Raises:
+        RuntimeError: If the operation cannot complete because of an invalid state or input.
+    """
     settings = get_clinic_settings(db)
 
     try:
@@ -62,12 +93,30 @@ def get_clinic_timezone(db: Session):
 
 
 def get_patient_by_user_id(db: Session, user_id: int):
+    """Retrieve patient by user id.
+
+    Args:
+        db (Session): The db value supplied by the caller.
+        user_id (int): The user id value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+    """
     return db.scalar(
         select(Patient).where(Patient.user_id == user_id)
     )
 
 
 def get_patient_by_id(db: Session, patient_id: int):
+    """Retrieve patient by id.
+
+    Args:
+        db (Session): The db value supplied by the caller.
+        patient_id (int): The patient id value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+    """
     return db.scalar(
         select(Patient).where(Patient.id == patient_id)
     )
@@ -78,6 +127,20 @@ def validate_pain_condition(
     pain_condition_id: int,
     other_pain_description: str | None,
 ):
+    """Validate pain condition.
+
+    Args:
+        db (Session): The db value supplied by the caller.
+        pain_condition_id (int): The pain condition id value supplied by the caller.
+        other_pain_description (str | None): The other pain description value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+
+    Raises:
+        LookupError: If the operation cannot complete because of an invalid state or input.
+        ValueError: If the operation cannot complete because of an invalid state or input.
+    """
     condition = db.scalar(
         select(PainCondition).where(
             PainCondition.id == pain_condition_id,
@@ -98,6 +161,19 @@ def validate_pain_condition(
 
 
 def lock_available_slot(db: Session, slot_id: int):
+    """Lock available slot.
+
+    Args:
+        db (Session): The db value supplied by the caller.
+        slot_id (int): The slot id value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+
+    Raises:
+        LookupError: If the operation cannot complete because of an invalid state or input.
+        ValueError: If the operation cannot complete because of an invalid state or input.
+    """
     slot = db.scalar(
         select(AvailabilitySlot)
         .where(AvailabilitySlot.id == slot_id)
@@ -126,6 +202,18 @@ def create_booking_record(
     data,
     booking_status: BookingStatus,
 ):
+    """Create booking record.
+
+    Args:
+        db (Session): The db value supplied by the caller.
+        patient (Patient): The patient value supplied by the caller.
+        slot (AvailabilitySlot): The slot value supplied by the caller.
+        data: The data value supplied by the caller.
+        booking_status (BookingStatus): The booking status value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+    """
     booking = Booking(
         patient_id=patient.id,
         slot_id=slot.id,
@@ -153,6 +241,19 @@ def create_customer_booking(
     current_user: User,
     data: CustomerBookingCreate,
 ):
+    """Create customer booking.
+
+    Args:
+        db (Session): The db value supplied by the caller.
+        current_user (User): The current user value supplied by the caller.
+        data (CustomerBookingCreate): The data value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+
+    Raises:
+        LookupError: If the operation cannot complete because of an invalid state or input.
+    """
     try:
         patient = get_patient_by_user_id(db, current_user.id)
 
@@ -191,6 +292,18 @@ def create_admin_booking(
     db: Session,
     data: AdminBookingCreate,
 ):
+    """Create admin booking.
+
+    Args:
+        db (Session): The db value supplied by the caller.
+        data (AdminBookingCreate): The data value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+
+    Raises:
+        LookupError: If the operation cannot complete because of an invalid state or input.
+    """
     try:
         patient = get_patient_by_id(db, data.patient_id)
 
@@ -227,6 +340,15 @@ def create_admin_walkin_booking(
     db: Session,
     data: AdminWalkInBookingCreate,
 ):
+    """Create admin walkin booking.
+
+    Args:
+        db (Session): The db value supplied by the caller.
+        data (AdminWalkInBookingCreate): The data value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+    """
     try:
         validate_pain_condition(
             db,
@@ -273,6 +395,18 @@ def create_admin_walkin_booking(
 
 
 def get_booking_for_update(db: Session, booking_id: int):
+    """Retrieve booking for update.
+
+    Args:
+        db (Session): The db value supplied by the caller.
+        booking_id (int): The booking id value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+
+    Raises:
+        LookupError: If the operation cannot complete because of an invalid state or input.
+    """
     booking = db.scalar(
         select(Booking)
         .where(Booking.id == booking_id)
@@ -286,6 +420,18 @@ def get_booking_for_update(db: Session, booking_id: int):
 
 
 def get_slot_for_update(db: Session, slot_id: int):
+    """Retrieve slot for update.
+
+    Args:
+        db (Session): The db value supplied by the caller.
+        slot_id (int): The slot id value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+
+    Raises:
+        LookupError: If the operation cannot complete because of an invalid state or input.
+    """
     slot = db.scalar(
         select(AvailabilitySlot)
         .where(AvailabilitySlot.id == slot_id)
@@ -302,6 +448,15 @@ def restore_slot_after_booking(
     slot: AvailabilitySlot,
     settings: ClinicSetting,
 ):
+    """Perform the restore slot after booking operation.
+
+    Args:
+        slot (AvailabilitySlot): The slot value supplied by the caller.
+        settings (ClinicSetting): The settings value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+    """
     if (
         settings.cancellation_policy
         == CancellationPolicy.REOPEN_SLOT
@@ -317,6 +472,18 @@ def check_customer_cancellation_window(
     db: Session,
     slot: AvailabilitySlot,
 ):
+    """Check customer cancellation window.
+
+    Args:
+        db (Session): The db value supplied by the caller.
+        slot (AvailabilitySlot): The slot value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+
+    Raises:
+        ValueError: If the operation cannot complete because of an invalid state or input.
+    """
     settings = get_clinic_settings(db)
     clinic_tz = get_clinic_timezone(db)
 
@@ -345,6 +512,19 @@ def approve_booking(
     booking_id: int,
     admin_notes: str | None = None,
 ):
+    """Approve booking.
+
+    Args:
+        db (Session): The db value supplied by the caller.
+        booking_id (int): The booking id value supplied by the caller.
+        admin_notes (str | None): The admin notes value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+
+    Raises:
+        ValueError: If the operation cannot complete because of an invalid state or input.
+    """
     try:
         booking = get_booking_for_update(db, booking_id)
 
@@ -381,6 +561,19 @@ def reject_booking(
     booking_id: int,
     admin_notes: str | None = None,
 ):
+    """Reject booking.
+
+    Args:
+        db (Session): The db value supplied by the caller.
+        booking_id (int): The booking id value supplied by the caller.
+        admin_notes (str | None): The admin notes value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+
+    Raises:
+        ValueError: If the operation cannot complete because of an invalid state or input.
+    """
     try:
         booking = get_booking_for_update(db, booking_id)
 
@@ -417,6 +610,21 @@ def cancel_booking(
     current_user_id: int,
     cancellation_reason: str | None = None,
 ):
+    """Cancel booking.
+
+    Args:
+        db (Session): The db value supplied by the caller.
+        booking_id (int): The booking id value supplied by the caller.
+        current_user_id (int): The current user id value supplied by the caller.
+        cancellation_reason (str | None): The cancellation reason value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+
+    Raises:
+        LookupError: If the operation cannot complete because of an invalid state or input.
+        ValueError: If the operation cannot complete because of an invalid state or input.
+    """
     try:
         patient = get_patient_by_user_id(db, current_user_id)
 
@@ -455,6 +663,19 @@ def admin_cancel_booking(
     booking_id: int,
     cancellation_reason: str | None = None,
 ):
+    """Perform the admin cancel booking operation.
+
+    Args:
+        db (Session): The db value supplied by the caller.
+        booking_id (int): The booking id value supplied by the caller.
+        cancellation_reason (str | None): The cancellation reason value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+
+    Raises:
+        ValueError: If the operation cannot complete because of an invalid state or input.
+    """
     try:
         booking = get_booking_for_update(db, booking_id)
 
@@ -488,6 +709,22 @@ def reschedule_booking(
     current_user_id: int,
     is_admin: bool = False,
 ):
+    """Reschedule booking.
+
+    Args:
+        db (Session): The db value supplied by the caller.
+        booking_id (int): The booking id value supplied by the caller.
+        new_slot_id (int): The new slot id value supplied by the caller.
+        current_user_id (int): The current user id value supplied by the caller.
+        is_admin (bool): The is admin value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+
+    Raises:
+        LookupError: If the operation cannot complete because of an invalid state or input.
+        ValueError: If the operation cannot complete because of an invalid state or input.
+    """
     try:
         patient = None
 
@@ -563,6 +800,18 @@ def reschedule_booking(
 
 
 def mark_booking_completed(db: Session, booking_id: int):
+    """Perform the mark booking completed operation.
+
+    Args:
+        db (Session): The db value supplied by the caller.
+        booking_id (int): The booking id value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+
+    Raises:
+        ValueError: If the operation cannot complete because of an invalid state or input.
+    """
     try:
         booking = get_booking_for_update(db, booking_id)
 
@@ -587,6 +836,18 @@ def mark_booking_completed(db: Session, booking_id: int):
 
 
 def mark_booking_no_show(db: Session, booking_id: int):
+    """Perform the mark booking no show operation.
+
+    Args:
+        db (Session): The db value supplied by the caller.
+        booking_id (int): The booking id value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+
+    Raises:
+        ValueError: If the operation cannot complete because of an invalid state or input.
+    """
     try:
         booking = get_booking_for_update(db, booking_id)
 
@@ -611,6 +872,11 @@ def mark_booking_no_show(db: Session, booking_id: int):
 
 
 def get_booking_query():
+    """Retrieve booking query.
+
+    Returns:
+        The result produced by this operation.
+    """
     return (
         select(
             Booking,
@@ -629,6 +895,14 @@ def get_booking_query():
 
 
 def serialize_booking(row):
+    """Perform the serialize booking operation.
+
+    Args:
+        row: The row value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+    """
     (
         booking,
         patient_icpc_id,
@@ -670,6 +944,22 @@ def get_customer_bookings(
     page: int = 1,
     page_size: int = 20,
 ):
+    """Retrieve customer bookings.
+
+    Args:
+        db (Session): The db value supplied by the caller.
+        user_id (int): The user id value supplied by the caller.
+        category (str): The category value supplied by the caller.
+        page (int): The page value supplied by the caller.
+        page_size (int): The page size value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+
+    Raises:
+        LookupError: If the operation cannot complete because of an invalid state or input.
+        ValueError: If the operation cannot complete because of an invalid state or input.
+    """
     patient = get_patient_by_user_id(db, user_id)
 
     if not patient:
@@ -720,6 +1010,18 @@ def get_customer_bookings(
 
 
 def get_customer_booking_summary(db: Session, user_id: int):
+    """Retrieve customer booking summary.
+
+    Args:
+        db (Session): The db value supplied by the caller.
+        user_id (int): The user id value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+
+    Raises:
+        LookupError: If the operation cannot complete because of an invalid state or input.
+    """
     patient = get_patient_by_user_id(db, user_id)
 
     if not patient:
@@ -771,6 +1073,19 @@ def get_admin_bookings(
     page: int = 1,
     page_size: int = 20,
 ):
+    """Retrieve admin bookings.
+
+    Args:
+        db (Session): The db value supplied by the caller.
+        search (str | None): The search value supplied by the caller.
+        booking_status (BookingStatus | None): The booking status value supplied by the caller.
+        appointment_date: The appointment date value supplied by the caller.
+        page (int): The page value supplied by the caller.
+        page_size (int): The page size value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+    """
     query = get_booking_query()
 
     if search:
@@ -821,6 +1136,14 @@ def get_admin_bookings(
 
 
 def expire_pending_bookings(db: Session):
+    """Perform the expire pending bookings operation.
+
+    Args:
+        db (Session): The db value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+    """
     settings = get_clinic_settings(db)
     cutoff = utc_now() - timedelta(hours=settings.pending_expiry_hours)
 
@@ -868,6 +1191,18 @@ def expire_pending_bookings(db: Session):
 
 
 def get_booking_response(db: Session, booking_id: int):
+    """Retrieve booking response.
+
+    Args:
+        db (Session): The db value supplied by the caller.
+        booking_id (int): The booking id value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+
+    Raises:
+        LookupError: If the operation cannot complete because of an invalid state or input.
+    """
     row = db.execute(
         get_booking_query().where(Booking.id == booking_id)
     ).first()

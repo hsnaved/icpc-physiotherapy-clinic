@@ -1,3 +1,7 @@
+"""ICPC physiotherapy clinic backend module: app > db > session.
+
+This module contains the implementation for this backend area and exposes its public symbols for use by other application components."""
+
 from collections.abc import Generator
 
 from sqlalchemy import create_engine
@@ -15,6 +19,11 @@ SessionLocal = sessionmaker(
 
 
 def get_db() -> Generator[Session, None, None]:
+    """Retrieve db.
+
+    Returns:
+        Generator[Session, None, None]: The result produced by this operation.
+    """
     db = SessionLocal()
     try:
         yield db

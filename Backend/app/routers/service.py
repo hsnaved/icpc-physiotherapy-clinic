@@ -1,3 +1,7 @@
+"""ICPC physiotherapy clinic backend module: app > routers > service.
+
+This module contains the implementation for this backend area and exposes its public symbols for use by other application components."""
+
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
@@ -38,6 +42,15 @@ def list_services(
     category: ServiceCategory | None = None,
     db: Session = Depends(get_db),
 ):
+    """List services.
+
+    Args:
+        category (ServiceCategory | None): The category value supplied by the caller.
+        db (Session): The db value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+    """
     return get_services(
         db,
         active_only=True,
@@ -54,6 +67,15 @@ def list_all_services(
     db: Session = Depends(get_db),
     current_admin: User = Depends(get_current_admin),
 ):
+    """List all services.
+
+    Args:
+        db (Session): The db value supplied by the caller.
+        current_admin (User): The current admin value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+    """
     return get_services(db, active_only=False)
 
 
@@ -66,6 +88,18 @@ def get_service(
     service_id: int,
     db: Session = Depends(get_db),
 ):
+    """Retrieve service.
+
+    Args:
+        service_id (int): The service id value supplied by the caller.
+        db (Session): The db value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+
+    Raises:
+        HTTPException: If the operation cannot complete because of an invalid state or input.
+    """
     service = get_service_by_id(db, service_id)
 
     if not service or not service.is_active:
@@ -88,6 +122,19 @@ def add_service(
     db: Session = Depends(get_db),
     current_admin: User = Depends(get_current_admin),
 ):
+    """Add service.
+
+    Args:
+        data (ServiceCreate): The data value supplied by the caller.
+        db (Session): The db value supplied by the caller.
+        current_admin (User): The current admin value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+
+    Raises:
+        HTTPException: If the operation cannot complete because of an invalid state or input.
+    """
     try:
         return create_service(db, data)
 
@@ -109,6 +156,20 @@ def edit_service(
     db: Session = Depends(get_db),
     current_admin: User = Depends(get_current_admin),
 ):
+    """Perform the edit service operation.
+
+    Args:
+        service_id (int): The service id value supplied by the caller.
+        data (ServiceUpdate): The data value supplied by the caller.
+        db (Session): The db value supplied by the caller.
+        current_admin (User): The current admin value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+
+    Raises:
+        HTTPException: If the operation cannot complete because of an invalid state or input.
+    """
     try:
         return update_service(db, service_id, data)
 
@@ -136,6 +197,20 @@ def change_service_status(
     db: Session = Depends(get_db),
     current_admin: User = Depends(get_current_admin),
 ):
+    """Perform the change service status operation.
+
+    Args:
+        service_id (int): The service id value supplied by the caller.
+        data (ServiceStatusUpdate): The data value supplied by the caller.
+        db (Session): The db value supplied by the caller.
+        current_admin (User): The current admin value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+
+    Raises:
+        HTTPException: If the operation cannot complete because of an invalid state or input.
+    """
     try:
         return update_service_status(db, service_id, data)
 

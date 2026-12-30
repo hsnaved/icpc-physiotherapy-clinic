@@ -18,10 +18,20 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
+    """Apply upgrade.
+
+    Returns:
+        None: The result produced by this operation.
+    """
     op.execute(
         "ALTER TYPE slot_status ADD VALUE IF NOT EXISTS 'PENDING'"
     )
 
 
 def downgrade() -> None:
+    """Reverse downgrade.
+
+    Returns:
+        None: The result produced by this operation.
+    """
     pass

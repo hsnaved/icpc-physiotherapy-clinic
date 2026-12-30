@@ -1,3 +1,7 @@
+"""ICPC physiotherapy clinic backend module: app > models > clinic setting.
+
+This module contains the implementation for this backend area and exposes its public symbols for use by other application components."""
+
 
 from datetime import datetime, timezone
 
@@ -17,10 +21,29 @@ from app.enums.cancellation_policy import CancellationPolicy
 
 
 def get_current_utc_time():
+    """Retrieve current utc time.
+
+    Returns:
+        The result produced by this operation.
+    """
     return datetime.now(timezone.utc)
 
 
 class ClinicSetting(Base):
+    """Data model or API component named ClinicSetting, based on Base.
+
+    Attributes:
+        id (Mapped[int]): Stores the id value for this component.
+        cancellation_window_hours (Mapped[int]): Stores the cancellation window hours value for this component.
+        cancellation_policy (Mapped[CancellationPolicy]): Stores the cancellation policy value for this component.
+        pending_expiry_hours (Mapped[int]): Stores the pending expiry hours value for this component.
+        timezone (Mapped[str]): Stores the timezone value for this component.
+        discount_enabled (Mapped[bool]): Stores the discount enabled value for this component.
+        discount_message (Mapped[str | None]): Stores the discount message value for this component.
+        discount_end_date (Mapped[datetime | None]): Stores the discount end date value for this component.
+        created_at (Mapped[datetime]): Stores the created at value for this component.
+        updated_at (Mapped[datetime]): Stores the updated at value for this component.
+    """
     __tablename__ = "clinic_settings"
 
     __table_args__ = (

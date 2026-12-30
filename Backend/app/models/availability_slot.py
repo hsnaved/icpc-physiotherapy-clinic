@@ -1,3 +1,7 @@
+"""ICPC physiotherapy clinic backend module: app > models > availability slot.
+
+This module contains the implementation for this backend area and exposes its public symbols for use by other application components."""
+
 
 from datetime import datetime, timezone
 
@@ -18,10 +22,27 @@ from app.enums.slot_status import SlotStatus
 
 
 def get_current_utc_time():
+    """Retrieve current utc time.
+
+    Returns:
+        The result produced by this operation.
+    """
     return datetime.now(timezone.utc)
 
 
 class AvailabilitySlot(Base):
+    """Data model or API component named AvailabilitySlot, based on Base.
+
+    Attributes:
+        id (Mapped[int]): Stores the id value for this component.
+        availability_rule_id (Mapped[int]): Stores the availability rule id value for this component.
+        start_at (Mapped[datetime]): Stores the start at value for this component.
+        end_at (Mapped[datetime]): Stores the end at value for this component.
+        status (Mapped[SlotStatus]): Stores the status value for this component.
+        is_active (Mapped[bool]): Stores the is active value for this component.
+        created_at (Mapped[datetime]): Stores the created at value for this component.
+        updated_at (Mapped[datetime]): Stores the updated at value for this component.
+    """
     __tablename__ = "availability_slots"
 
     __table_args__ = (

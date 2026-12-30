@@ -57,8 +57,8 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
 
-  --shadow-soft: 0 1px 2px oklch(0 0 0 / 0.04), 0 10px 30px -12px oklch(0 0 0 / 0.10);
-  --shadow-glow: 0 25px 60px -25px oklch(0.65 0.18 250 / 0.35);
+  --shadow-soft: 0 0.0625rem 0.125rem oklch(0 0 0 / 0.04), 0 0.625rem 1.875rem -0.75rem oklch(0 0 0 / 0.10);
+  --shadow-glow: 0 1.5625rem 3.75rem -1.5625rem oklch(0.65 0.18 250 / 0.35);
 }
 
 :root {
@@ -162,6 +162,7 @@
   }
 
   html {
+    font-size: 90%;
     scroll-behavior: smooth;
   }
 
@@ -186,9 +187,9 @@
 
 @utility bg-hero-gradient {
   background-image:
-    radial-gradient(700px 400px at 0% 0%, oklch(0.95 0.1 85 / 0.55), transparent 60%),
-    radial-gradient(700px 500px at 100% 100%, oklch(0.9 0.12 150 / 0.55), transparent 60%),
-    radial-gradient(600px 400px at 0% 100%, oklch(0.9 0.12 255 / 0.4), transparent 60%),
+    radial-gradient(43.75rem 25rem at 0% 0%, oklch(0.95 0.1 85 / 0.55), transparent 60%),
+    radial-gradient(43.75rem 31.25rem at 100% 100%, oklch(0.9 0.12 150 / 0.55), transparent 60%),
+    radial-gradient(37.5rem 25rem at 0% 100%, oklch(0.9 0.12 255 / 0.4), transparent 60%),
     linear-gradient(180deg, #ffffff, #ffffff);
 }
 
@@ -197,8 +198,8 @@
 }
 
 @utility dot-pattern {
-  background-image: radial-gradient(oklch(0.6 0.19 255 / 0.25) 1.2px, transparent 1.2px);
-  background-size: 14px 14px;
+  background-image: radial-gradient(oklch(0.6 0.19 255 / 0.25) 0.075rem, transparent 0.075rem);
+  background-size: 0.875rem 0.875rem;
 }
 
 @utility animate-pulse-glow {
@@ -207,10 +208,10 @@
 
 @keyframes pulse-glow {
   0%, 100% {
-    box-shadow: 0 0 0 0 oklch(0.75 0.15 70 / 0.55), 0 25px 60px -25px oklch(0.75 0.15 70 / 0.55);
+    box-shadow: 0 0 0 0 oklch(0.75 0.15 70 / 0.55), 0 1.5625rem 3.75rem -1.5625rem oklch(0.75 0.15 70 / 0.55);
   }
   50% {
-    box-shadow: 0 0 0 14px oklch(0.75 0.15 70 / 0), 0 25px 60px -20px oklch(0.75 0.15 70 / 0.7);
+    box-shadow: 0 0 0 0.875rem oklch(0.75 0.15 70 / 0), 0 1.5625rem 3.75rem -1.25rem oklch(0.75 0.15 70 / 0.7);
   }
 }
 

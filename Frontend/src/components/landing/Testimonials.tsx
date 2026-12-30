@@ -18,7 +18,7 @@ export function Testimonials() {
         <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-6 mb-12">
           <div className="max-w-2xl">
             <div className="flex items-center gap-3 mb-4">
-              <div className="h-[2px] w-10 bg-brand-amber" />
+              <div className="h-[0.125rem] w-10 bg-brand-amber" />
               <div className="text-xs uppercase tracking-widest text-brand-amber font-semibold">
                 Real recoveries
               </div>
@@ -39,13 +39,13 @@ export function Testimonials() {
                   <div className="grid grid-cols-2 gap-0.5 bg-border">
                     <figure className="relative bg-background">
                       <img src={t.before} alt="Before treatment" loading="lazy" className="w-full h-56 object-cover" />
-                      <figcaption className="absolute top-3 left-3 text-[10px] uppercase tracking-widest bg-background/90 backdrop-blur px-2 py-1 rounded-full">
+                      <figcaption className="absolute top-3 left-3 text-[0.625rem] uppercase tracking-widest bg-background/90 backdrop-blur px-2 py-1 rounded-full">
                         Before
                       </figcaption>
                     </figure>
                     <figure className="relative bg-background">
                       <img src={t.after} alt="After treatment" loading="lazy" className="w-full h-56 object-cover" />
-                      <figcaption className="absolute top-3 right-3 text-[10px] uppercase tracking-widest bg-brand-green text-white px-2 py-1 rounded-full">
+                      <figcaption className="absolute top-3 right-3 text-[0.625rem] uppercase tracking-widest bg-brand-green text-white px-2 py-1 rounded-full">
                         After
                       </figcaption>
                     </figure>

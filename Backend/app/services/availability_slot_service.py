@@ -1,3 +1,7 @@
+"""ICPC physiotherapy clinic backend module: app > services > availability slot service.
+
+This module contains the implementation for this backend area and exposes its public symbols for use by other application components."""
+
 import os
 from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -5,23 +9,50 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
+
 from app.enums.slot_status import SlotStatus
+
 from app.models.availability_rule import AvailabilityRule
 from app.models.availability_slot import AvailabilitySlot
+from app.models.clinic_holiday import ClinicHoliday
+from app.models.clinic_setting import ClinicSetting
 
 
-def get_clinic_timezone():
-    timezone_name = os.getenv("CLINIC_TIMEZONE", "America/Toronto")
+def get_clinic_timezone(db: Session | None = None):
+    """
+    Return the clinic's configured timezone.
+
+    The database ClinicSetting record is the primary source.
+    Application configuration is used as a fallback when the
+    database setting is not available.
+    """
+
+    timezone_name = settings.clinic_timezone
+
+    if db is not None:
+        clinic_setting = db.get(ClinicSetting, 1)
+
+        if clinic_setting and clinic_setting.timezone:
+            timezone_name = clinic_setting.timezone
 
     try:
         return ZoneInfo(timezone_name)
+
     except ZoneInfoNotFoundError as exc:
         raise ValueError(
             f"Invalid clinic timezone: {timezone_name}"
         ) from exc
 
-
 def get_weekday_name(day: date) -> str:
+    """Retrieve weekday name.
+
+    Args:
+        day (date): The day value supplied by the caller.
+
+    Returns:
+        str: The result produced by this operation.
+    """
     return day.strftime("%A").upper()
 
 
@@ -30,6 +61,16 @@ def make_aware_datetime(
     slot_time: time,
     clinic_timezone,
 ) -> datetime:
+    """Perform the make aware datetime operation.
+
+    Args:
+        slot_date (date): The slot date value supplied by the caller.
+        slot_time (time): The slot time value supplied by the caller.
+        clinic_timezone: The clinic timezone value supplied by the caller.
+
+    Returns:
+        datetime: The result produced by this operation.
+    """
     return datetime.combine(
         slot_date,
         slot_time,
@@ -57,6 +98,17 @@ def intervals_overlap(
     start_b: datetime,
     end_b: datetime,
 ) -> bool:
+    """Perform the intervals overlap operation.
+
+    Args:
+        start_a (datetime): The start a value supplied by the caller.
+        end_a (datetime): The end a value supplied by the caller.
+        start_b (datetime): The start b value supplied by the caller.
+        end_b (datetime): The end b value supplied by the caller.
+
+    Returns:
+        bool: The result produced by this operation.
+    """
     return start_a < end_b and start_b < end_a
 
 
@@ -65,12 +117,15 @@ def generate_slots_for_rule(
     rule_id: int,
 ) -> dict:
     """
-    Regenerates slots for one availability rule.
+    Generate availability slots for one active availability rule.
 
-    - Deactivates old active, unbooked slots from this rule.
-    - Preserves booked slots.
-    - Preserves slots belonging to other rules.
-    - Generates new slots without overlapping active slots.
+    The function:
+    - Locks the availability rule and clinic-wide generation process.
+    - Deactivates previous active, unoccupied slots belonging to the rule.
+    - Preserves PENDING and BOOKED slots.
+    - Skips all dates registered as clinic holidays.
+    - Prevents overlaps with existing active slots.
+    - Creates the new slots in one database transaction.
     """
 
     try:
@@ -89,13 +144,22 @@ def generate_slots_for_rule(
                 "Cannot generate slots for an inactive availability rule."
             )
 
-        # Clinic-wide transaction lock. This prevents simultaneous
-        # generation for different rules from creating overlapping slots.
+        # Coordinate slot generation with holiday creation and updates.
         db.execute(
             text("SELECT pg_advisory_xact_lock(824731)")
         )
 
-        # Deactivate old unbooked slots belonging to this rule.
+        # Find all holidays falling within this availability rule's date range.
+        holiday_dates = set(
+            db.scalars(
+                select(ClinicHoliday.holiday_date).where(
+                    ClinicHoliday.holiday_date >= rule.start_date,
+                    ClinicHoliday.holiday_date <= rule.end_date,
+                )
+            ).all()
+        )
+
+        # Deactivate old available and blocked slots belonging to this rule.
         old_slots = db.scalars(
             select(AvailabilitySlot).where(
                 AvailabilitySlot.availability_rule_id == rule_id,
@@ -113,16 +177,14 @@ def generate_slots_for_rule(
             slot.is_active = False
             old_slots_deactivated += 1
 
-        # Keep all active slots as occupied intervals.
-        # This includes booked slots from this rule and active slots
-        # from other rules, preventing clinic-wide overlaps.
+        # Preserve occupied slots and active slots from other rules.
         existing_slots = db.scalars(
             select(AvailabilitySlot).where(
                 AvailabilitySlot.is_active.is_(True)
             )
         ).all()
 
-        clinic_timezone = get_clinic_timezone()
+        clinic_timezone = get_clinic_timezone(db)
 
         reserved_intervals = [
             (slot.start_at, slot.end_at)
@@ -135,6 +197,12 @@ def generate_slots_for_rule(
 
         while current_date <= rule.end_date:
 
+            # Do not generate any slots on a clinic holiday.
+            if current_date in holiday_dates:
+                current_date += timedelta(days=1)
+                continue
+
+            # Skip dates that are not working weekdays for this rule.
             if get_weekday_name(current_date) not in rule.weekdays:
                 current_date += timedelta(days=1)
                 continue
@@ -154,6 +222,7 @@ def generate_slots_for_rule(
                 )
 
                 cursor = window_start_at
+
                 duration = timedelta(
                     minutes=rule.slot_duration_minutes
                 )
@@ -174,8 +243,10 @@ def generate_slots_for_rule(
                     ]
 
                     if conflicts:
-                        # Move beyond the conflicting appointment/slot.
-                        cursor = max(end for _, end in conflicts)
+                        # Move past the conflicting interval.
+                        cursor = max(
+                            end for _, end in conflicts
+                        )
                         continue
 
                     new_slot = AvailabilitySlot(
@@ -188,8 +259,8 @@ def generate_slots_for_rule(
 
                     slots_to_create.append(new_slot)
 
-                    # Reserve this newly generated interval immediately
-                    # so the next generated slot cannot overlap it.
+                    # Reserve this interval immediately to avoid
+                    # overlaps with subsequent generated slots.
                     reserved_intervals.append(
                         (cursor, candidate_end)
                     )
@@ -206,26 +277,35 @@ def generate_slots_for_rule(
             "slots_created": len(slots_to_create),
             "old_slots_deactivated": old_slots_deactivated,
             "occupied_slots_preserved": sum(
-                    1
-                    for slot in existing_slots
-                    if slot.availability_rule_id == rule_id
-                    and slot.status in [
-                        SlotStatus.PENDING,
-                        SlotStatus.BOOKED,
-                    ]
+                1
+                for slot in existing_slots
+                if slot.availability_rule_id == rule_id
+                and slot.status in [
+                    SlotStatus.PENDING,
+                    SlotStatus.BOOKED,
+                ]
             ),
+            "holiday_dates_skipped": len(holiday_dates),
         }
 
     except Exception:
         db.rollback()
         raise
 
-
 def get_available_slots(
     db: Session,
     slot_date: date,
 ):
-    clinic_timezone = get_clinic_timezone()
+    """Retrieve available slots.
+
+    Args:
+        db (Session): The db value supplied by the caller.
+        slot_date (date): The slot date value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+    """
+    clinic_timezone = get_clinic_timezone(db)
 
     start_of_day = datetime.combine(
         slot_date,
@@ -253,7 +333,16 @@ def get_admin_slots(
     db: Session,
     slot_date: date,
 ):
-    clinic_timezone = get_clinic_timezone()
+    """Retrieve admin slots.
+
+    Args:
+        db (Session): The db value supplied by the caller.
+        slot_date (date): The slot date value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+    """
+    clinic_timezone = get_clinic_timezone(db)
 
     start_of_day = datetime.combine(
         slot_date,
@@ -276,6 +365,15 @@ def get_slot_by_id(
     db: Session,
     slot_id: int,
 ):
+    """Retrieve slot by id.
+
+    Args:
+        db (Session): The db value supplied by the caller.
+        slot_id (int): The slot id value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+    """
     return db.scalar(
         select(AvailabilitySlot).where(
             AvailabilitySlot.id == slot_id
@@ -287,6 +385,19 @@ def block_slot(
     db: Session,
     slot_id: int,
 ):
+    """Perform the block slot operation.
+
+    Args:
+        db (Session): The db value supplied by the caller.
+        slot_id (int): The slot id value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+
+    Raises:
+        LookupError: If the operation cannot complete because of an invalid state or input.
+        ValueError: If the operation cannot complete because of an invalid state or input.
+    """
     slot = get_slot_by_id(db, slot_id)
 
     if not slot or not slot.is_active:
@@ -319,6 +430,19 @@ def unblock_slot(
     db: Session,
     slot_id: int,
 ):
+    """Perform the unblock slot operation.
+
+    Args:
+        db (Session): The db value supplied by the caller.
+        slot_id (int): The slot id value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+
+    Raises:
+        LookupError: If the operation cannot complete because of an invalid state or input.
+        ValueError: If the operation cannot complete because of an invalid state or input.
+    """
     slot = get_slot_by_id(db, slot_id)
 
     if not slot or not slot.is_active:

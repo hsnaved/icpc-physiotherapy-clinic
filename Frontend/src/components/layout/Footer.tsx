@@ -13,7 +13,7 @@ export function Footer() {
             </div>
             <div className="leading-tight">
               <div className="text-sm font-semibold">IndoCanadian Physiotherapy</div>
-              <div className="text-[10px] uppercase tracking-widest text-muted-foreground">
+              <div className="text-[0.625rem] uppercase tracking-widest text-muted-foreground">
                 Kurnool, India
               </div>
             </div>

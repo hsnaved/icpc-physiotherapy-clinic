@@ -1,3 +1,7 @@
+"""ICPC physiotherapy clinic backend module: app > dependencies > auth.
+
+This module contains the implementation for this backend area and exposes its public symbols for use by other application components."""
+
 
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
@@ -20,6 +24,18 @@ def get_current_user(
     db: Session = Depends(get_db),
 ) -> User:
 
+    """Retrieve current user.
+
+    Args:
+        credentials (HTTPAuthorizationCredentials): The credentials value supplied by the caller.
+        db (Session): The db value supplied by the caller.
+
+    Returns:
+        User: The result produced by this operation.
+
+    Raises:
+        credentials_exception: If the operation cannot complete because of an invalid state or input.
+    """
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Could not validate credentials",
@@ -61,6 +77,17 @@ def get_current_admin(
     current_user: User = Depends(get_current_user),
 ) -> User:
 
+    """Retrieve current admin.
+
+    Args:
+        current_user (User): The current user value supplied by the caller.
+
+    Returns:
+        User: The result produced by this operation.
+
+    Raises:
+        HTTPException: If the operation cannot complete because of an invalid state or input.
+    """
     if current_user.role != UserRole.ADMIN:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -74,10 +101,40 @@ def get_current_customer(
     current_user: User = Depends(get_current_user),
 ) -> User:
 
+    """Retrieve current customer.
+
+    Args:
+        current_user (User): The current user value supplied by the caller.
+
+    Returns:
+        User: The result produced by this operation.
+
+    Raises:
+        HTTPException: If the operation cannot complete because of an invalid state or input.
+    """
     if current_user.role != UserRole.CUSTOMER:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Customer access required",
+        )
+
+    return current_user
+
+def get_verified_customer(
+    current_user: User = Depends(get_current_user),
+) -> User:
+    """Require an active customer account with a verified email."""
+
+    if current_user.role != UserRole.CUSTOMER:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Customer access required",
+        )
+
+    if not current_user.is_email_verified:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Please verify your email before booking appointments",
         )
 
     return current_user

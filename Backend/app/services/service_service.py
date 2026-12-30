@@ -1,3 +1,7 @@
+"""ICPC physiotherapy clinic backend module: app > services > service service.
+
+This module contains the implementation for this backend area and exposes its public symbols for use by other application components."""
+
 
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
@@ -16,6 +20,16 @@ def get_services(
     active_only: bool = True,
     category=None,
 ):
+    """Retrieve services.
+
+    Args:
+        db (Session): The db value supplied by the caller.
+        active_only (bool): The active only value supplied by the caller.
+        category: The category value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+    """
     query = db.query(Service)
 
     if active_only:
@@ -35,6 +49,15 @@ def get_services(
 
 
 def get_service_by_id(db: Session, service_id: int):
+    """Retrieve service by id.
+
+    Args:
+        db (Session): The db value supplied by the caller.
+        service_id (int): The service id value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+    """
     return (
         db.query(Service)
         .filter(Service.id == service_id)
@@ -43,6 +66,18 @@ def get_service_by_id(db: Session, service_id: int):
 
 
 def create_service(db: Session, data: ServiceCreate):
+    """Create service.
+
+    Args:
+        db (Session): The db value supplied by the caller.
+        data (ServiceCreate): The data value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+
+    Raises:
+        ValueError: If the operation cannot complete because of an invalid state or input.
+    """
     name = data.name.strip()
 
     existing = (
@@ -81,6 +116,20 @@ def update_service(
     service_id: int,
     data: ServiceUpdate,
 ):
+    """Update service.
+
+    Args:
+        db (Session): The db value supplied by the caller.
+        service_id (int): The service id value supplied by the caller.
+        data (ServiceUpdate): The data value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+
+    Raises:
+        LookupError: If the operation cannot complete because of an invalid state or input.
+        ValueError: If the operation cannot complete because of an invalid state or input.
+    """
     service = get_service_by_id(db, service_id)
 
     if not service:
@@ -141,6 +190,19 @@ def update_service_status(
     service_id: int,
     data: ServiceStatusUpdate,
 ):
+    """Update service status.
+
+    Args:
+        db (Session): The db value supplied by the caller.
+        service_id (int): The service id value supplied by the caller.
+        data (ServiceStatusUpdate): The data value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+
+    Raises:
+        LookupError: If the operation cannot complete because of an invalid state or input.
+    """
     service = get_service_by_id(db, service_id)
 
     if not service:

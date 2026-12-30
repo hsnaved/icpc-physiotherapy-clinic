@@ -17,6 +17,11 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
+    """Apply upgrade.
+
+    Returns:
+        None: The result produced by this operation.
+    """
     op.execute(sa.text("CREATE SEQUENCE patient_icpc_id_seq START WITH 1000 INCREMENT BY 1"))
 
     op.create_table(
@@ -65,6 +70,11 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    """Reverse downgrade.
+
+    Returns:
+        None: The result produced by this operation.
+    """
     op.drop_index("ix_patients_user_id", table_name="patients")
     op.drop_index("ix_patients_id", table_name="patients")
     op.drop_table("patients")

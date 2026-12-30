@@ -1,3 +1,7 @@
+"""ICPC physiotherapy clinic backend module: app > routers > pain condition.
+
+This module contains the implementation for this backend area and exposes its public symbols for use by other application components."""
+
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
@@ -18,6 +22,7 @@ from app.services.pain_condition_service import (
     create_pain_condition,
     update_pain_condition,
     update_pain_condition_status,
+    delete_pain_condition,
 )
 
 
@@ -35,6 +40,14 @@ router = APIRouter(
 def list_pain_conditions(
     db: Session = Depends(get_db),
 ):
+    """List pain conditions.
+
+    Args:
+        db (Session): The db value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+    """
     return get_pain_conditions(db, active_only=True)
 
 
@@ -47,6 +60,15 @@ def list_all_pain_conditions(
     db: Session = Depends(get_db),
     current_admin: User = Depends(get_current_admin),
 ):
+    """List all pain conditions.
+
+    Args:
+        db (Session): The db value supplied by the caller.
+        current_admin (User): The current admin value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+    """
     return get_pain_conditions(db, active_only=False)
 
 
@@ -61,6 +83,19 @@ def add_pain_condition(
     db: Session = Depends(get_db),
     current_admin: User = Depends(get_current_admin),
 ):
+    """Add pain condition.
+
+    Args:
+        data (PainConditionCreate): The data value supplied by the caller.
+        db (Session): The db value supplied by the caller.
+        current_admin (User): The current admin value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+
+    Raises:
+        HTTPException: If the operation cannot complete because of an invalid state or input.
+    """
     try:
         return create_pain_condition(db, data)
 
@@ -82,6 +117,20 @@ def edit_pain_condition(
     db: Session = Depends(get_db),
     current_admin: User = Depends(get_current_admin),
 ):
+    """Perform the edit pain condition operation.
+
+    Args:
+        condition_id (int): The condition id value supplied by the caller.
+        data (PainConditionUpdate): The data value supplied by the caller.
+        db (Session): The db value supplied by the caller.
+        current_admin (User): The current admin value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+
+    Raises:
+        HTTPException: If the operation cannot complete because of an invalid state or input.
+    """
     try:
         return update_pain_condition(db, condition_id, data)
 
@@ -109,6 +158,20 @@ def change_pain_condition_status(
     db: Session = Depends(get_db),
     current_admin: User = Depends(get_current_admin),
 ):
+    """Perform the change pain condition status operation.
+
+    Args:
+        condition_id (int): The condition id value supplied by the caller.
+        data (PainConditionStatusUpdate): The data value supplied by the caller.
+        db (Session): The db value supplied by the caller.
+        current_admin (User): The current admin value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+
+    Raises:
+        HTTPException: If the operation cannot complete because of an invalid state or input.
+    """
     try:
         return update_pain_condition_status(
             db,
@@ -119,5 +182,31 @@ def change_pain_condition_status(
     except LookupError as error:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(error),
+        )
+
+
+@router.delete(
+    "/{condition_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+def remove_pain_condition(
+    condition_id: int,
+    db: Session = Depends(get_db),
+    current_admin: User = Depends(get_current_admin),
+):
+    try:
+        delete_pain_condition(db, condition_id)
+        return None
+
+    except LookupError as error:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(error),
+        )
+
+    except ValueError as error:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
             detail=str(error),
         )

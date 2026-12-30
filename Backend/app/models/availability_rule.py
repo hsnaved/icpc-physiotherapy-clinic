@@ -1,3 +1,7 @@
+"""ICPC physiotherapy clinic backend module: app > models > availability rule.
+
+This module contains the implementation for this backend area and exposes its public symbols for use by other application components."""
+
 
 from datetime import date, datetime, time, timezone
 
@@ -16,10 +20,31 @@ from app.db.base import Base
 
 
 def get_current_utc_time():
+    """Retrieve current utc time.
+
+    Returns:
+        The result produced by this operation.
+    """
     return datetime.now(timezone.utc)
 
 
 class AvailabilityRule(Base):
+    """Data model or API component named AvailabilityRule, based on Base.
+
+    Attributes:
+        id (Mapped[int]): Stores the id value for this component.
+        start_date (Mapped[date]): Stores the start date value for this component.
+        end_date (Mapped[date]): Stores the end date value for this component.
+        weekdays (Mapped[list[str]]): Stores the weekdays value for this component.
+        start_time (Mapped[time]): Stores the start time value for this component.
+        end_time (Mapped[time]): Stores the end time value for this component.
+        slot_duration_minutes (Mapped[int]): Stores the slot duration minutes value for this component.
+        break_start_time (Mapped[time | None]): Stores the break start time value for this component.
+        break_end_time (Mapped[time | None]): Stores the break end time value for this component.
+        is_active (Mapped[bool]): Stores the is active value for this component.
+        created_at (Mapped[datetime]): Stores the created at value for this component.
+        updated_at (Mapped[datetime]): Stores the updated at value for this component.
+    """
     __tablename__ = "availability_rules"
 
     __table_args__ = (

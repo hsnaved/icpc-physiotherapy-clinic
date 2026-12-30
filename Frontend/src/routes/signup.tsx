@@ -29,16 +29,34 @@ function SignupPage() {
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }));
 
   const onSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
-    try {
-      await signup(form);
-      toast.success("Account created. Verification email sent (demo).");
-      navigate({ to: "/" });
-    } finally {
-      setLoading(false);
+  e.preventDefault();
+  setLoading(true);
+
+  try {
+    const result = await signup(form);
+
+    if (result.verification_email_sent) {
+      toast.success("Account created. Check your email for the verification code.");
+    } else {
+      toast.warning(
+        "Account created, but the verification email could not be sent. Please try resending the code."
+      );
     }
-  };
+
+    navigate({
+          to: "/verify-email",
+          search: { email: result.email },
+        });
+      } catch (error) {
+        toast.error(
+          error instanceof Error
+            ? error.message
+            : "Unable to create your account."
+        );
+      } finally {
+        setLoading(false);
+      }
+    };
 
   return (
     <div className="min-h-screen bg-hero-gradient grid lg:grid-cols-2">
@@ -99,7 +117,7 @@ function SignupPage() {
             </div>
             <div>
               <Label htmlFor="password">Password</Label>
-              <Input id="password" type="password" required minLength={6} value={form.password} onChange={(e) => set("password", e.target.value)} className="mt-2 rounded-xl" />
+              <Input id="password" type="password" required minLength={8} maxLength={128} value={form.password} onChange={(e) => set("password", e.target.value)} className="mt-2 rounded-xl" />
             </div>
             <Button type="submit" disabled={loading} className="w-full rounded-full h-11">
               {loading ? "Creating..." : "Create account"}

@@ -1,3 +1,7 @@
+"""ICPC physiotherapy clinic backend module: app > routers > availability slot.
+
+This module contains the implementation for this backend area and exposes its public symbols for use by other application components."""
+
 from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -35,6 +39,19 @@ def generate_rule_slots(
     db: Session = Depends(get_db),
     current_admin: User = Depends(get_current_admin),
 ):
+    """Generate rule slots.
+
+    Args:
+        rule_id (int): The rule id value supplied by the caller.
+        db (Session): The db value supplied by the caller.
+        current_admin (User): The current admin value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+
+    Raises:
+        HTTPException: If the operation cannot complete because of an invalid state or input.
+    """
     try:
         return generate_slots_for_rule(db, rule_id)
 
@@ -59,6 +76,15 @@ def list_available_slots(
     slot_date: date,
     db: Session = Depends(get_db),
 ):
+    """List available slots.
+
+    Args:
+        slot_date (date): The slot date value supplied by the caller.
+        db (Session): The db value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+    """
     return get_available_slots(db, slot_date)
 
 
@@ -71,6 +97,16 @@ def list_admin_slots(
     db: Session = Depends(get_db),
     current_admin: User = Depends(get_current_admin),
 ):
+    """List admin slots.
+
+    Args:
+        slot_date (date): The slot date value supplied by the caller.
+        db (Session): The db value supplied by the caller.
+        current_admin (User): The current admin value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+    """
     return get_admin_slots(db, slot_date)
 
 
@@ -83,6 +119,19 @@ def block_availability_slot(
     db: Session = Depends(get_db),
     current_admin: User = Depends(get_current_admin),
 ):
+    """Perform the block availability slot operation.
+
+    Args:
+        slot_id (int): The slot id value supplied by the caller.
+        db (Session): The db value supplied by the caller.
+        current_admin (User): The current admin value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+
+    Raises:
+        HTTPException: If the operation cannot complete because of an invalid state or input.
+    """
     try:
         slot = block_slot(db, slot_id)
 
@@ -107,6 +156,19 @@ def unblock_availability_slot(
     db: Session = Depends(get_db),
     current_admin: User = Depends(get_current_admin),
 ):
+    """Perform the unblock availability slot operation.
+
+    Args:
+        slot_id (int): The slot id value supplied by the caller.
+        db (Session): The db value supplied by the caller.
+        current_admin (User): The current admin value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+
+    Raises:
+        HTTPException: If the operation cannot complete because of an invalid state or input.
+    """
     try:
         slot = unblock_slot(db, slot_id)
 

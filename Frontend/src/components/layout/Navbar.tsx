@@ -23,6 +23,7 @@ export function Navbar() {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
+  const appointmentPath = user?.role === "admin" ? "/admin-booking" : "/book";
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 12);
@@ -97,13 +98,13 @@ export function Navbar() {
                 <Link to="/login">Login</Link>
               </Button>
               <Button asChild className="rounded-full shadow-soft">
-                <Link to="/book">Book Appointment</Link>
+                <Link to={appointmentPath}>Book Appointment</Link>
               </Button>
             </>
           ) : (
             <>
               <Button asChild className="rounded-full shadow-soft">
-                <Link to="/book">Book Appointment</Link>
+                <Link to={appointmentPath}>Book Appointment</Link>
               </Button>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -181,7 +182,7 @@ export function Navbar() {
                       </Link>
                     </Button>
                     <Button asChild className="rounded-full">
-                      <Link to="/book" onClick={() => setOpen(false)}>Book Appointment</Link>
+                      <Link to={appointmentPath} onClick={() => setOpen(false)}>Book Appointment</Link>
                     </Button>
                   </>
                 ) : (

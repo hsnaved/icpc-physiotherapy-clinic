@@ -1,3 +1,7 @@
+"""ICPC physiotherapy clinic backend module: app > services > availability rule service.
+
+This module contains the implementation for this backend area and exposes its public symbols for use by other application components."""
+
 from sqlalchemy.orm import Session
 
 from app.models.availability_rule import AvailabilityRule
@@ -11,6 +15,15 @@ def get_availability_rules(
     db: Session,
     active_only: bool = True
 ):
+    """Retrieve availability rules.
+
+    Args:
+        db (Session): The db value supplied by the caller.
+        active_only (bool): The active only value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+    """
     query = db.query(AvailabilityRule)
 
     if active_only:
@@ -27,6 +40,15 @@ def get_availability_rule_by_id(
     db: Session,
     rule_id: int
 ):
+    """Retrieve availability rule by id.
+
+    Args:
+        db (Session): The db value supplied by the caller.
+        rule_id (int): The rule id value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+    """
     return (
         db.query(AvailabilityRule)
         .filter(AvailabilityRule.id == rule_id)
@@ -35,6 +57,17 @@ def get_availability_rule_by_id(
 
 
 def validate_rule_data(data: dict):
+    """Validate rule data.
+
+    Args:
+        data (dict): The data value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+
+    Raises:
+        ValueError: If the operation cannot complete because of an invalid state or input.
+    """
     start_date = data["start_date"]
     end_date = data["end_date"]
     weekdays = data["weekdays"]
@@ -83,6 +116,15 @@ def create_availability_rule(
     db: Session,
     data: AvailabilityRuleCreate
 ):
+    """Create availability rule.
+
+    Args:
+        db (Session): The db value supplied by the caller.
+        data (AvailabilityRuleCreate): The data value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+    """
     rule_data = data.model_dump()
 
     # Store weekday enum values as plain strings in JSON.
@@ -110,6 +152,20 @@ def update_availability_rule(
     rule_id: int,
     data: AvailabilityRuleUpdate
 ):
+    """Update availability rule.
+
+    Args:
+        db (Session): The db value supplied by the caller.
+        rule_id (int): The rule id value supplied by the caller.
+        data (AvailabilityRuleUpdate): The data value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+
+    Raises:
+        LookupError: If the operation cannot complete because of an invalid state or input.
+        ValueError: If the operation cannot complete because of an invalid state or input.
+    """
     rule = get_availability_rule_by_id(db, rule_id)
 
     if not rule:
@@ -159,6 +215,19 @@ def update_availability_rule_status(
     rule_id: int,
     is_active: bool
 ):
+    """Update availability rule status.
+
+    Args:
+        db (Session): The db value supplied by the caller.
+        rule_id (int): The rule id value supplied by the caller.
+        is_active (bool): The is active value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+
+    Raises:
+        LookupError: If the operation cannot complete because of an invalid state or input.
+    """
     rule = get_availability_rule_by_id(db, rule_id)
 
     if not rule:

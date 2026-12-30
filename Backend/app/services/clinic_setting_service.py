@@ -1,3 +1,7 @@
+"""ICPC physiotherapy clinic backend module: app > services > clinic setting service.
+
+This module contains the implementation for this backend area and exposes its public symbols for use by other application components."""
+
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -7,6 +11,17 @@ from app.schemas.clinic_setting import ClinicSettingUpdate
 
 
 def get_clinic_settings(db: Session):
+    """Retrieve clinic settings.
+
+    Args:
+        db (Session): The db value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+
+    Raises:
+        LookupError: If the operation cannot complete because of an invalid state or input.
+    """
     settings = db.scalar(
         select(ClinicSetting).where(ClinicSetting.id == 1)
     )
@@ -23,6 +38,15 @@ def update_clinic_settings(
     db: Session,
     data: ClinicSettingUpdate,
 ):
+    """Update clinic settings.
+
+    Args:
+        db (Session): The db value supplied by the caller.
+        data (ClinicSettingUpdate): The data value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+    """
     settings = get_clinic_settings(db)
 
     try:
@@ -42,6 +66,14 @@ def update_clinic_settings(
 
 
 def get_public_clinic_settings(db: Session):
+    """Retrieve public clinic settings.
+
+    Args:
+        db (Session): The db value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+    """
     settings = get_clinic_settings(db)
 
     return settings

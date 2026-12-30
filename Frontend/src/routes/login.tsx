@@ -24,18 +24,34 @@ function LoginPage() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
 
+  
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
+
     try {
       const u = await login(email, password);
+
       toast.success(`Welcome back, ${u.name.split(" ")[0]}!`);
-      if (redirect) navigate({ to: redirect });
-      else navigate({ to: u.role === "admin" ? "/admin" : "/" });
+
+      if (u.role === "admin") {
+        navigate({ to: "/admin-booking" });
+      } else if (redirect && redirect !== "/admin-booking") {
+        navigate({ to: redirect });
+      } else {
+        navigate({ to: "/" });
+}
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Unable to sign in. Please try again."
+      );
     } finally {
       setLoading(false);
     }
   };
+
 
   return (
     <div className="min-h-screen bg-hero-gradient grid lg:grid-cols-2">
@@ -64,7 +80,7 @@ function LoginPage() {
           </Link>
           <h1 className="mt-6 text-3xl font-display">Sign in</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Use <span className="font-medium text-foreground">admin@clinic.in</span> to sign in as administrator (demo).
+            Hey <span className="font-medium text-foreground">User</span> Sign in to access your account and manage your appointments.
           </p>
           <form onSubmit={onSubmit} className="mt-8 space-y-4">
             <div>

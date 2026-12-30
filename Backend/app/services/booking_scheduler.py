@@ -1,3 +1,7 @@
+"""ICPC physiotherapy clinic backend module: app > services > booking scheduler.
+
+This module contains the implementation for this backend area and exposes its public symbols for use by other application components."""
+
 
 import logging
 
@@ -13,6 +17,11 @@ scheduler = BackgroundScheduler(timezone="UTC")
 
 
 def run_pending_booking_expiry():
+    """Run pending booking expiry.
+
+    Returns:
+        The result produced by this operation.
+    """
     db = SessionLocal()
 
     try:
@@ -34,6 +43,11 @@ def run_pending_booking_expiry():
 
 
 def start_booking_scheduler():
+    """Start booking scheduler.
+
+    Returns:
+        The result produced by this operation.
+    """
     if not scheduler.running:
         scheduler.add_job(
             run_pending_booking_expiry,
@@ -50,6 +64,11 @@ def start_booking_scheduler():
 
 
 def stop_booking_scheduler():
+    """Stop booking scheduler.
+
+    Returns:
+        The result produced by this operation.
+    """
     if scheduler.running:
         scheduler.shutdown(wait=False)
         logger.info("Booking scheduler stopped.")

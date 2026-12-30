@@ -1,3 +1,7 @@
+"""ICPC physiotherapy clinic backend module: app > services > admin dashboard service.
+
+This module contains the implementation for this backend area and exposes its public symbols for use by other application components."""
+
 from datetime import datetime, time, timedelta, timezone
 
 from sqlalchemy import func, select

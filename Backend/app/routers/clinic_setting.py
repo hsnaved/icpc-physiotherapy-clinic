@@ -1,3 +1,7 @@
+"""ICPC physiotherapy clinic backend module: app > routers > clinic setting.
+
+This module contains the implementation for this backend area and exposes its public symbols for use by other application components."""
+
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
@@ -29,6 +33,18 @@ def read_clinic_settings(
     db: Session = Depends(get_db),
     current_admin=Depends(get_current_admin),
 ):
+    """Perform the read clinic settings operation.
+
+    Args:
+        db (Session): The db value supplied by the caller.
+        current_admin: The current admin value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+
+    Raises:
+        HTTPException: If the operation cannot complete because of an invalid state or input.
+    """
     try:
         return get_clinic_settings(db)
     except LookupError as exc:
@@ -47,6 +63,19 @@ def update_settings(
     db: Session = Depends(get_db),
     current_admin=Depends(get_current_admin),
 ):
+    """Update settings.
+
+    Args:
+        data (ClinicSettingUpdate): The data value supplied by the caller.
+        db (Session): The db value supplied by the caller.
+        current_admin: The current admin value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+
+    Raises:
+        HTTPException: If the operation cannot complete because of an invalid state or input.
+    """
     try:
         return update_clinic_settings(db, data)
     except LookupError as exc:
@@ -63,6 +92,17 @@ def update_settings(
 def read_public_settings(
     db: Session = Depends(get_db),
 ):
+    """Perform the read public settings operation.
+
+    Args:
+        db (Session): The db value supplied by the caller.
+
+    Returns:
+        The result produced by this operation.
+
+    Raises:
+        HTTPException: If the operation cannot complete because of an invalid state or input.
+    """
     try:
         return get_public_clinic_settings(db)
     except LookupError as exc:

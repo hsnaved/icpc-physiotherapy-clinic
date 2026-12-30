@@ -1,13 +1,12 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Navbar } from "@/components/layout/Navbar";
 import { useAuth } from "@/lib/auth";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
-  customersSeed, doctors as docSeed, services as svcSeed,
+  customersSeed, services as svcSeed,
   availability, clinic,
 } from "@/lib/mock-data";
-import type { Booking, Doctor, Service, Customer } from "@/lib/mock-data";
-import { useBookings, updateBookingStatus } from "@/lib/bookings-store";
+import type { Service, Customer } from "@/lib/mock-data";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -16,6 +15,7 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter,
+  DialogDescription,
 } from "@/components/ui/dialog";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
@@ -24,10 +24,65 @@ import {
 import {
   LayoutDashboard, Users, Stethoscope, Sparkles, CalendarCheck,
   ClipboardList, Settings2, CheckCircle2, XCircle, Search, Download, Plus, Pencil,
-  TrendingUp,
+  TrendingUp,Trash2,
+HeartPulse,RefreshCw,
+  CalendarDays,
+  Clock3,
+  Phone,
+  Mail,
+  UserRound,
+  FileText,
 } from "lucide-react";
 import { toast } from "sonner";
-import { StatusBadge } from "./dashboard";
+import { Textarea } from "@/components/ui/textarea";
+
+import {
+  getAdminBookings,
+  approveBooking,
+  rejectBooking,
+  type AdminBooking,
+  type BookingStatus,
+} from "@/lib/admin-bookings";
+
+
+
+import {
+  getAdminServices,
+  createService,
+  updateService,
+  updateServiceStatus,
+  type ApiService,
+  type ServicePayload,
+} from "@/lib/services";
+import {
+  getAdminDoctors,
+  createDoctor,
+  updateDoctor,
+  updateDoctorStatus,
+  type Doctor as ApiDoctor,
+} from "@/lib/doctors";
+
+import {
+  getAvailabilityRules,
+  createAvailabilityRule,
+  updateAvailabilityRule,
+  updateAvailabilityRuleStatus,
+  generateSlotsForRule,
+  type AvailabilityRule,
+  type AvailabilityRulePayload,
+} from "@/lib/availability";
+
+
+import {
+  getAdminPainConditions,
+  createPainCondition,
+  updatePainCondition,
+  updatePainConditionStatus,
+  deletePainCondition,
+  type PainCondition,
+} from "@/lib/pain-conditions";
+
+
 
 export const Route = createFileRoute("/admin")({
   component: AdminPage,
@@ -45,10 +100,58 @@ function AdminPage() {
     }
   }, [user, loading, navigate]);
 
-  const { bookings } = useBookings();
+  
+const [bookings, setBookings] = useState<AdminBooking[]>([]);
+const [bookingsLoading, setBookingsLoading] = useState(true);
+const [bookingsError, setBookingsError] = useState("");
+
+const loadBookings = async () => {
+  try {
+    setBookingsLoading(true);
+    setBookingsError("");
+
+    const data = await getAdminBookings();
+    setBookings(data);
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Unable to load bookings";
+
+    setBookingsError(message);
+    toast.error(message);
+  } finally {
+    setBookingsLoading(false);
+  }
+};
+
+useEffect(() => {
+  if (!loading && user?.role === "admin") {
+    void loadBookings();
+  }
+}, [loading, user?.role]);
+
   const [customers, setCustomers] = useState<Customer[]>(customersSeed);
-  const [doctors, setDoctors] = useState<Doctor[]>(docSeed);
+  const [doctors, setDoctors] = useState<ApiDoctor[]>([]);
   const [services, setServices] = useState<Service[]>(svcSeed);
+  const [doctorsLoading, setDoctorsLoading] = useState(true);
+
+  const loadDoctors = useCallback(async () => {
+    try {
+      const data = await getAdminDoctors();
+      setDoctors(data);
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Failed to load doctors",
+      );
+    } finally {
+      setDoctorsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!loading && user?.role === "admin") {
+      void loadDoctors();
+    }
+  }, [loading, user, loadDoctors]);
 
   if (!user || user.role !== "admin") return null;
 
@@ -74,30 +177,45 @@ function AdminPage() {
             <TT value="doctors" icon={Stethoscope}>Doctors</TT>
             <TT value="services" icon={Sparkles}>Services</TT>
             <TT value="availability" icon={CalendarCheck}>Availability</TT>
+            <TT value="pain-conditions" icon={HeartPulse}>Pain Conditions</TT>
             <TT value="settings" icon={Settings2}>Settings</TT>
           </TabsList>
 
           <TabsContent value="overview" className="mt-6">
-            <Overview bookings={bookings} customers={customers} doctors={doctors} services={services} />
+            <Overview
+              bookings={bookings}
+              customers={customers}
+              doctors={doctors}
+              services={services}
+            />
           </TabsContent>
+
           <TabsContent value="bookings" className="mt-6">
-            <BookingsPanel bookings={bookings} />
+            <BookingsPanel
+              bookings={bookings}
+              loading={bookingsLoading}
+              error={bookingsError}
+              onRefresh={loadBookings}
+            />
           </TabsContent>
           <TabsContent value="customers" className="mt-6">
             <CustomersPanel customers={customers} setCustomers={setCustomers} bookings={bookings} />
           </TabsContent>
           <TabsContent value="doctors" className="mt-6">
-            <DoctorsPanel doctors={doctors} setDoctors={setDoctors} />
+            <DoctorsPanel doctors={doctors} onRefresh={loadDoctors} loading={doctorsLoading} />
           </TabsContent>
           <TabsContent value="services" className="mt-6">
-            <ServicesPanel services={services} setServices={setServices} doctors={doctors} />
+            <ServicesPanel />
           </TabsContent>
           <TabsContent value="availability" className="mt-6">
             <AvailabilityPanel />
           </TabsContent>
+          <TabsContent value="pain-conditions" className="mt-6">
+            <PainConditionsPanel />
+          </TabsContent>
           <TabsContent value="settings" className="mt-6">
             <SettingsPanel />
-          </TabsContent>
+          </TabsContent>  
         </Tabs>
       </main>
     </div>
@@ -112,149 +230,750 @@ function TT({ value, icon: Icon, children }: { value: string; icon: React.Compon
   );
 }
 
+
+function AdminStatusBadge({ status }: { status: BookingStatus }) {
+  const styles: Record<BookingStatus, string> = {
+    PENDING: "bg-amber-100 text-amber-800",
+    BOOKED: "bg-emerald-100 text-emerald-800",
+    REJECTED: "bg-red-100 text-red-700",
+    CANCELLED: "bg-secondary text-muted-foreground",
+    COMPLETED: "bg-blue-100 text-blue-800",
+    NO_SHOW: "bg-purple-100 text-purple-800",
+  };
+
+  const labels: Record<BookingStatus, string> = {
+    PENDING: "Pending",
+    BOOKED: "Booked",
+    REJECTED: "Rejected",
+    CANCELLED: "Cancelled",
+    COMPLETED: "Completed",
+    NO_SHOW: "No Show",
+  };
+
+  return (
+    <Badge className={`${styles[status]} border-transparent`}>
+      {labels[status]}
+    </Badge>
+  );
+}
+
+
 /* ---------- OVERVIEW ---------- */
-function Overview({ bookings, customers, doctors, services }: { bookings: Booking[]; customers: Customer[]; doctors: Doctor[]; services: Service[] }) {
-  const today = new Date().toISOString().slice(0, 10);
+
+function formatAppointmentDate(value: string) {
+  return new Date(value).toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    timeZone: "Asia/Kolkata",
+  });
+}
+
+function formatAppointmentTime(value: string) {
+  return new Date(value).toLocaleTimeString("en-IN", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+    timeZone: "Asia/Kolkata",
+  });
+}
+
+function getClinicDate(value: string) {
+  return new Date(value).toLocaleDateString("en-CA", {
+    timeZone: "Asia/Kolkata",
+  });
+}
+
+function Overview({
+  bookings,
+  customers,
+  doctors,
+  services,
+}: {
+  bookings: AdminBooking[];
+  customers: Customer[];
+  doctors: ApiDoctor[];
+  services: Service[];
+}) {
+  const today = getClinicDate(new Date().toISOString());
+
+  const todayBookings = bookings.filter(
+    (booking) => getClinicDate(booking.appointment_start) === today
+  );
+
   const stats = [
-    { label: "Today's Appointments", value: bookings.filter((b) => b.date === today).length, tint: "bg-primary-soft text-primary" },
-    { label: "Pending Bookings", value: bookings.filter((b) => b.status === "Pending").length, tint: "bg-amber-100 text-amber-800" },
-    { label: "Approved Bookings", value: bookings.filter((b) => b.status === "Approved").length, tint: "bg-mint text-mint-foreground" },
-    { label: "Completed", value: bookings.filter((b) => b.status === "Completed").length, tint: "bg-secondary text-foreground" },
-    { label: "Cancelled", value: bookings.filter((b) => b.status === "Cancelled").length, tint: "bg-secondary text-muted-foreground" },
-    { label: "Total Customers", value: customers.length, tint: "bg-primary-soft text-primary" },
-    { label: "Total Doctors", value: doctors.filter((d) => d.active).length, tint: "bg-mint text-mint-foreground" },
-    { label: "Total Services", value: services.filter((s) => s.active).length, tint: "bg-primary-soft text-primary" },
+    {
+      label: "Today's Appointments",
+      value: todayBookings.length,
+      tint: "bg-primary-soft text-primary",
+    },
+    {
+      label: "Pending Bookings",
+      value: bookings.filter((b) => b.status === "PENDING").length,
+      tint: "bg-amber-100 text-amber-800",
+    },
+    {
+      label: "Booked Appointments",
+      value: bookings.filter((b) => b.status === "BOOKED").length,
+      tint: "bg-mint text-mint-foreground",
+    },
+    {
+      label: "Completed",
+      value: bookings.filter((b) => b.status === "COMPLETED").length,
+      tint: "bg-secondary text-foreground",
+    },
+    {
+      label: "Cancelled",
+      value: bookings.filter((b) => b.status === "CANCELLED").length,
+      tint: "bg-secondary text-muted-foreground",
+    },
+    {
+      label: "Rejected",
+      value: bookings.filter((b) => b.status === "REJECTED").length,
+      tint: "bg-red-100 text-red-700",
+    },
+    {
+      label: "Total Customers",
+      value: customers.length,
+      tint: "bg-primary-soft text-primary",
+    },
+    {
+      label: "Active Doctors",
+      value: doctors.filter((d) => d.is_active).length,
+      tint: "bg-mint text-mint-foreground",
+    },
+    {
+      label: "Active Services",
+      value: services.filter((s) => s.active).length,
+      tint: "bg-primary-soft text-primary",
+    },
   ];
-  const recent = [...bookings].sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 5);
+
+  const recent = [...bookings]
+    .sort(
+      (a, b) =>
+        new Date(b.created_at).getTime() -
+        new Date(a.created_at).getTime()
+    )
+    .slice(0, 8);
+
   return (
     <div className="space-y-6">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {stats.map((s) => (
-          <div key={s.label} className="rounded-3xl border border-border bg-card p-5 shadow-soft">
-            <div className={`inline-grid size-10 place-items-center rounded-xl ${s.tint}`}>
+        {stats.map((stat) => (
+          <div
+            key={stat.label}
+            className="rounded-3xl border border-border bg-card p-5 shadow-soft"
+          >
+            <div
+              className={`inline-grid size-10 place-items-center rounded-xl ${stat.tint}`}
+            >
               <TrendingUp className="size-5" />
             </div>
-            <div className="mt-5 text-3xl font-display">{s.value}</div>
-            <div className="mt-1 text-xs text-muted-foreground uppercase tracking-widest">{s.label}</div>
+
+            <div className="mt-5 text-3xl font-display">
+              {stat.value}
+            </div>
+
+            <div className="mt-1 text-xs text-muted-foreground uppercase tracking-widest">
+              {stat.label}
+            </div>
           </div>
         ))}
       </div>
+
       <div className="rounded-3xl border border-border bg-card p-6 shadow-soft">
-        <h3 className="text-lg font-semibold">Recent bookings</h3>
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h3 className="text-lg font-semibold">Recent bookings</h3>
+            <p className="text-sm text-muted-foreground">
+              Latest appointment requests and updates
+            </p>
+          </div>
+
+          <Badge variant="outline">{bookings.length} total</Badge>
+        </div>
+
         <div className="mt-4 divide-y divide-border">
-          {recent.map((b) => {
-            const c = customersSeed.find((x) => x.id === b.customerId);
-            return (
-              <div key={b.id} className="py-3 flex items-center justify-between">
+          {recent.length === 0 ? (
+            <p className="py-8 text-center text-sm text-muted-foreground">
+              No bookings available yet.
+            </p>
+          ) : (
+            recent.map((booking) => (
+              <div
+                key={booking.id}
+                className="flex flex-wrap items-center justify-between gap-3 py-4"
+              >
                 <div>
-                  <div className="font-medium">{b.customerName ?? c?.name} — {b.condition === "Others" ? b.otherCondition || "Others" : b.condition ?? "Consultation"}</div>
-                  <div className="text-xs text-muted-foreground">{b.date} • {b.time}</div>
+                  <div className="font-medium">
+                    {booking.patient_name}
+                  </div>
+
+                  <div className="mt-1 text-xs text-muted-foreground">
+                    ICPC-{booking.patient_icpc_id} ·{" "}
+                    {booking.pain_condition_name === "Others"
+                      ? booking.other_pain_description || "Others"
+                      : booking.pain_condition_name}
+                  </div>
+
+                  <div className="mt-1 text-xs text-muted-foreground">
+                    {formatAppointmentDate(booking.appointment_start)}
+                    {" · "}
+                    {formatAppointmentTime(booking.appointment_start)}
+                  </div>
                 </div>
-                <StatusBadge status={b.status} />
+
+                <AdminStatusBadge status={booking.status} />
               </div>
-            );
-          })}
+            ))
+          )}
         </div>
       </div>
     </div>
   );
 }
 
+
 /* ---------- BOOKINGS ---------- */
-function BookingsPanel({ bookings }: { bookings: Booking[] }) {
-  const [q, setQ] = useState("");
-  const [filter, setFilter] = useState<Booking["status"] | "All">("All");
-  const filtered = bookings.filter((b) => {
-    const c = customersSeed.find((x) => x.id === b.customerId);
-    const hit = !q || [b.customerName, c?.name, b.condition, b.date].join(" ").toLowerCase().includes(q.toLowerCase());
-    const fit = filter === "All" || b.status === filter;
-    return hit && fit;
+
+function BookingsPanel({
+  bookings,
+  loading,
+  error,
+  onRefresh,
+}: {
+  bookings: AdminBooking[];
+  loading: boolean;
+  error: string;
+  onRefresh: () => Promise<void>;
+}) {
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<BookingStatus | "ALL">("ALL");
+  const [processingId, setProcessingId] = useState<number | null>(null);
+  const [selectedBooking, setSelectedBooking] =
+    useState<AdminBooking | null>(null);
+  const [rejectingBooking, setRejectingBooking] =
+  useState<AdminBooking | null>(null);
+  const [rejectionReason, setRejectionReason] = useState("");
+
+  const filters: { label: string; value: BookingStatus | "ALL" }[] = [
+    { label: "All", value: "ALL" },
+    { label: "Pending", value: "PENDING" },
+    { label: "Booked", value: "BOOKED" },
+    { label: "Completed", value: "COMPLETED" },
+    { label: "Cancelled", value: "CANCELLED" },
+    { label: "Rejected", value: "REJECTED" },
+    { label: "No Show", value: "NO_SHOW" },
+  ];
+
+  const filteredBookings = bookings.filter((booking) => {
+    const matchesStatus =
+      filter === "ALL" || booking.status === filter;
+
+    const searchable = [
+      booking.patient_name,
+      booking.patient_icpc_id,
+      booking.patient_phone,
+      booking.patient_email,
+      booking.pain_condition_name,
+      booking.other_pain_description,
+      booking.referral_doctor,
+      booking.status,
+    ]
+      .join(" ")
+      .toLowerCase();
+
+    const matchesSearch = searchable.includes(query.toLowerCase());
+
+    return matchesStatus && matchesSearch;
   });
-  const update = (id: string, status: Booking["status"]) => {
-    updateBookingStatus(id, status);
-    toast.success(status === "Approved" ? "Booking approved — now Booked" : `Booking ${status.toLowerCase()}`);
+
+  const counts = {
+    ALL: bookings.length,
+    PENDING: bookings.filter((b) => b.status === "PENDING").length,
+    BOOKED: bookings.filter((b) => b.status === "BOOKED").length,
+    COMPLETED: bookings.filter((b) => b.status === "COMPLETED").length,
+    CANCELLED: bookings.filter((b) => b.status === "CANCELLED").length,
+    REJECTED: bookings.filter((b) => b.status === "REJECTED").length,
+    NO_SHOW: bookings.filter((b) => b.status === "NO_SHOW").length,
   };
-  const stats = ["Pending", "Approved", "Completed", "Cancelled", "No Show"] as const;
+
+  const handleApprove = async (booking: AdminBooking) => {
+    try {
+      setProcessingId(booking.id);
+
+      await approveBooking(booking.id);
+      toast.success("Appointment approved successfully");
+
+      await onRefresh();
+      setSelectedBooking(null);
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Unable to approve booking"
+      );
+    } finally {
+      setProcessingId(null);
+    }
+  };
+
+  const handleReject = async () => {
+    if (!rejectingBooking) return;
+
+    const reason = rejectionReason.trim();
+    if (!reason) {
+      toast.error("Please enter a reason for rejection.");
+      return;
+    }
+
+    try {
+      setProcessingId(rejectingBooking.id);
+
+      // The rejection reason is sent as admin_notes and must be persisted
+      // by the backend rejection endpoint.
+      await rejectBooking(rejectingBooking.id, reason);
+      toast.success("Booking rejected");
+
+      setRejectingBooking(null);
+      setRejectionReason("");
+      setSelectedBooking(null);
+      await onRefresh();
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Unable to reject booking"
+      );
+    } finally {
+      setProcessingId(null);
+    }
+  };
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-        <StatChip label="Total" value={bookings.length} active={filter === "All"} onClick={() => setFilter("All")} />
-        {stats.map((s) => (
-          <StatChip key={s} label={s} value={bookings.filter((b) => b.status === s).length} active={filter === s} onClick={() => setFilter(s)} />
+      {/* Booking status filters */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
+        {filters.map((item) => (
+          <button
+            key={item.value}
+            onClick={() => setFilter(item.value)}
+            className={`rounded-2xl border p-4 text-left transition ${
+              filter === item.value
+                ? "border-primary bg-card shadow-soft"
+                : "border-border bg-card hover:border-primary/40"
+            }`}
+          >
+            <div className="text-xs uppercase tracking-widest text-muted-foreground">
+              {item.label}
+            </div>
+            <div className="mt-1 text-2xl font-display">
+              {counts[item.value]}
+            </div>
+          </button>
         ))}
       </div>
 
+      {/* Search and refresh */}
       <div className="rounded-3xl border border-border bg-card p-5 shadow-soft">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="relative w-full sm:w-80">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-            <Input placeholder="Search by name, service, date" value={q} onChange={(e) => setQ(e.target.value)} className="pl-9 rounded-full" />
+          <div className="relative w-full sm:max-w-md">
+            <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+
+            <Input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search patient, ICPC ID, phone, condition..."
+              className="rounded-full pl-9"
+            />
           </div>
-          <Button variant="outline" className="rounded-full" onClick={() => toast.info("Excel export coming soon")}>
-            <Download className="size-4" /> Export
+
+          <Button
+            variant="outline"
+            className="rounded-full"
+            onClick={() => void onRefresh()}
+            disabled={loading}
+          >
+            <RefreshCw
+              className={`mr-2 size-4 ${loading ? "animate-spin" : ""}`}
+            />
+            Refresh
           </Button>
         </div>
-        <div className="mt-4 overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="text-xs uppercase tracking-widest text-muted-foreground">
+
+        {error && (
+          <div className="mt-4 rounded-xl bg-destructive/10 p-3 text-sm text-destructive">
+            {error}
+          </div>
+        )}
+
+        {/* Bookings table */}
+        <div className="mt-5 overflow-x-auto">
+          <table className="w-full min-w-[900px] text-sm">
+            <thead className="bg-secondary/50 text-xs uppercase tracking-widest text-muted-foreground">
               <tr>
-                <th className="text-left px-2 py-3">Customer</th>
-                <th className="text-left px-2 py-3">Condition</th>
-                <th className="text-left px-2 py-3">Referral / Notes</th>
-                <th className="text-left px-2 py-3">Date</th>
-                <th className="text-left px-2 py-3">Status</th>
-                <th className="text-right px-2 py-3">Actions</th>
+                <th className="px-3 py-3 text-left">Patient</th>
+                <th className="px-3 py-3 text-left">Condition</th>
+                <th className="px-3 py-3 text-left">Appointment</th>
+                <th className="px-3 py-3 text-left">Referral</th>
+                <th className="px-3 py-3 text-left">Status</th>
+                <th className="px-3 py-3 text-right">Actions</th>
               </tr>
             </thead>
+
             <tbody>
-              {filtered.map((b) => {
-                const c = customersSeed.find((x) => x.id === b.customerId);
-                return (
-                  <tr key={b.id} className="border-t border-border">
-                    <td className="px-2 py-3 font-medium">{b.customerName ?? c?.name}</td>
-                    <td className="px-2 py-3">{b.condition === "Others" ? b.otherCondition || "Others" : b.condition ?? "—"}</td>
-                    <td className="px-2 py-3 text-muted-foreground max-w-xs truncate">
-                      {[b.referral, b.notes].filter(Boolean).join(" • ") || "—"}
+              {loading && bookings.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={6}
+                    className="py-12 text-center text-muted-foreground"
+                  >
+                    Loading bookings...
+                  </td>
+                </tr>
+              ) : filteredBookings.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={6}
+                    className="py-12 text-center text-muted-foreground"
+                  >
+                    No bookings found.
+                  </td>
+                </tr>
+              ) : (
+                filteredBookings.map((booking) => (
+                  <tr
+                    key={booking.id}
+                    className="border-t border-border hover:bg-secondary/20"
+                  >
+                    <td className="px-3 py-4">
+                      <div className="font-medium">
+                        {booking.patient_name}
+                      </div>
+                      <div className="mt-1 text-xs text-muted-foreground">
+                        ICPC-{booking.patient_icpc_id}
+                      </div>
+                      <div className="text-xs text-muted-foreground">
+                        {booking.patient_phone || "No phone"}
+                      </div>
                     </td>
-                    <td className="px-2 py-3 text-muted-foreground">{b.date} • {b.time}</td>
-                    <td className="px-2 py-3"><StatusBadge status={b.status} /></td>
-                    <td className="px-2 py-3 text-right space-x-1">
-                      {b.status === "Pending" && (
-                        <>
-                          <Button size="sm" variant="ghost" className="rounded-full text-primary" onClick={() => update(b.id, "Approved")}><CheckCircle2 className="size-4" /></Button>
-                          <Button size="sm" variant="ghost" className="rounded-full text-destructive" onClick={() => update(b.id, "Cancelled")}><XCircle className="size-4" /></Button>
-                        </>
+
+                    <td className="px-3 py-4">
+                      <div>
+                        {booking.pain_condition_name === "Others"
+                          ? booking.other_pain_description || "Others"
+                          : booking.pain_condition_name}
+                      </div>
+                      {booking.notes && (
+                        <div className="mt-1 max-w-[180px] truncate text-xs text-muted-foreground">
+                          {booking.notes}
+                        </div>
                       )}
-                      {b.status === "Approved" && (
-                        <>
-                          <Button size="sm" variant="ghost" className="rounded-full" onClick={() => update(b.id, "Completed")}>Complete</Button>
-                          <Button size="sm" variant="ghost" className="rounded-full" onClick={() => update(b.id, "No Show")}>No show</Button>
-                        </>
-                      )}
+                    </td>
+
+                    <td className="px-3 py-4">
+                      <div>
+                        {formatAppointmentDate(booking.appointment_start)}
+                      </div>
+                      <div className="mt-1 text-xs text-muted-foreground">
+                        {formatAppointmentTime(booking.appointment_start)}
+                        {" – "}
+                        {formatAppointmentTime(booking.appointment_end)}
+                      </div>
+                    </td>
+
+                    <td className="px-3 py-4 text-muted-foreground">
+                      {booking.referral_doctor || "—"}
+                    </td>
+
+                    <td className="px-3 py-4">
+                      <AdminStatusBadge status={booking.status} />
+                    </td>
+
+                    <td className="px-3 py-4 text-right">
+                      <div className="flex justify-end gap-1">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="rounded-full"
+                          onClick={() => setSelectedBooking(booking)}
+                        >
+                          View
+                        </Button>
+
+                        {booking.status === "PENDING" && (
+                          <>
+                            <Button
+                              size="sm"
+                              className="rounded-full"
+                              disabled={processingId === booking.id}
+                              onClick={() => void handleApprove(booking)}
+                            >
+                              Approve
+                            </Button>
+
+                            <Button
+                              size="sm"
+                              variant="destructive"
+                              className="rounded-full"
+                              disabled={processingId === booking.id}
+                              onClick={() => {
+                                setRejectingBooking(booking);
+                                setRejectionReason("");
+                              }}
+                            >
+                              Reject
+                            </Button>
+                          </>
+                        )}
+                      </div>
                     </td>
                   </tr>
-                );
-              })}
+                ))
+              )}
             </tbody>
           </table>
         </div>
+
+        <div className="mt-4 text-xs text-muted-foreground">
+          Showing {filteredBookings.length} of {bookings.length} bookings
+        </div>
+      </div>
+
+      {/* Booking details dialog */}
+      <Dialog
+        open={!!selectedBooking}
+        onOpenChange={(open) => {
+          if (!open) setSelectedBooking(null);
+        }}
+      >
+        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-xl">
+          {selectedBooking && (
+            <>
+              <DialogHeader>
+                <DialogTitle>Appointment details</DialogTitle>
+              </DialogHeader>
+
+              <div className="space-y-5">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <h3 className="text-lg font-semibold">
+                      {selectedBooking.patient_name}
+                    </h3>
+                    <p className="text-sm text-muted-foreground">
+                      ICPC-{selectedBooking.patient_icpc_id}
+                    </p>
+                  </div>
+                  <AdminStatusBadge status={selectedBooking.status} />
+                </div>
+
+                <div className="grid gap-3 rounded-2xl bg-secondary/40 p-4 sm:grid-cols-2">
+                  <Detail
+                    icon={Phone}
+                    label="Phone"
+                    value={selectedBooking.patient_phone || "Not available"}
+                  />
+                  <Detail
+                    icon={Mail}
+                    label="Email"
+                    value={selectedBooking.patient_email || "Not available"}
+                  />
+                  <Detail
+                    icon={CalendarDays}
+                    label="Appointment date"
+                    value={formatAppointmentDate(
+                      selectedBooking.appointment_start
+                    )}
+                  />
+                  <Detail
+                    icon={Clock3}
+                    label="Appointment time"
+                    value={`${formatAppointmentTime(
+                      selectedBooking.appointment_start
+                    )} – ${formatAppointmentTime(
+                      selectedBooking.appointment_end
+                    )}`}
+                  />
+                </div>
+
+                <div>
+                  <h4 className="text-sm font-semibold">Pain condition</h4>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {selectedBooking.pain_condition_name === "Others"
+                      ? selectedBooking.other_pain_description || "Others"
+                      : selectedBooking.pain_condition_name}
+                  </p>
+                </div>
+
+                <div>
+                  <h4 className="text-sm font-semibold">Referral doctor</h4>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {selectedBooking.referral_doctor || "Not provided"}
+                  </p>
+                </div>
+
+                <div>
+                  <h4 className="text-sm font-semibold">Patient notes</h4>
+                  <p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">
+                    {selectedBooking.notes || "No additional notes"}
+                  </p>
+                </div>
+
+                {selectedBooking.admin_notes && (
+                  <div>
+                    <h4 className="text-sm font-semibold">
+                      {selectedBooking.status === "REJECTED"
+                        ? "Rejection reason"
+                        : "Admin notes"}
+                    </h4>
+                    <p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">
+                      {selectedBooking.admin_notes}
+                    </p>
+                  </div>
+                )}
+
+                {selectedBooking.cancellation_reason && (
+                  <div>
+                    <h4 className="text-sm font-semibold">
+                      Cancellation reason
+                    </h4>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      {selectedBooking.cancellation_reason}
+                    </p>
+                  </div>
+                )}
+
+                {selectedBooking.status === "PENDING" && (
+                  <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-4">
+                    <Button
+                      variant="destructive"
+                      disabled={processingId === selectedBooking.id}
+                      onClick={() => {
+                        setRejectingBooking(selectedBooking);
+                        setRejectionReason("");
+                        setSelectedBooking(null);
+                      }}
+                    >
+                      Reject booking
+                    </Button>
+
+                    <Button
+                      disabled={processingId === selectedBooking.id}
+                      onClick={() => void handleApprove(selectedBooking)}
+                    >
+                      Approve booking
+                    </Button>
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={!!rejectingBooking}
+        onOpenChange={(open) => {
+          if (!open && processingId === null) {
+            setRejectingBooking(null);
+            setRejectionReason("");
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Reject appointment request</DialogTitle>
+            <DialogDescription>
+              Please provide a reason for rejecting this appointment.
+              This information will be saved with the booking.
+            </DialogDescription>
+          </DialogHeader>
+
+          {rejectingBooking && (
+            <div className="space-y-4">
+              <div className="rounded-xl bg-secondary/40 p-3">
+                <p className="font-medium">
+                  {rejectingBooking.patient_name}
+                </p>
+                <p className="text-sm text-muted-foreground">
+                  ICPC-{rejectingBooking.patient_icpc_id}
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="rejection-reason">
+                  Reason for rejection <span className="text-destructive">*</span>
+                </Label>
+
+                <Textarea
+                  id="rejection-reason"
+                  placeholder="Enter the reason for rejecting this appointment..."
+                  value={rejectionReason}
+                  onChange={(e) => setRejectionReason(e.target.value)}
+                  rows={4}
+                  maxLength={1000}
+                />
+
+                <p className="text-xs text-muted-foreground text-right">
+                  {rejectionReason.length}/1000
+                </p>
+              </div>
+
+              <DialogFooter>
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    if (processingId !== null) return;
+                    setRejectingBooking(null);
+                    setRejectionReason("");
+                  }}
+                  disabled={processingId !== null}
+                >
+                  Go back
+                </Button>
+
+                <Button
+                  variant="destructive"
+                  onClick={() => void handleReject()}
+                  disabled={
+                    !rejectionReason.trim() ||
+                    processingId === rejectingBooking.id
+                  }
+                >
+                  {processingId === rejectingBooking.id
+                    ? "Rejecting..."
+                    : "Confirm rejection"}
+                </Button>
+              </DialogFooter>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+    </div>
+  );
+}
+
+function Detail({
+  icon: Icon,
+  label,
+  value,
+}: {
+  icon: React.ComponentType<{ className?: string }>;
+  label: string;
+  value: string;
+}) {
+  return (
+    <div className="flex items-start gap-2">
+      <Icon className="mt-0.5 size-4 text-muted-foreground" />
+      <div className="min-w-0">
+        <div className="text-xs text-muted-foreground">{label}</div>
+        <div className="break-words text-sm font-medium">{value}</div>
       </div>
     </div>
   );
 }
 
-function StatChip({ label, value, active, onClick }: { label: string; value: number; active: boolean; onClick: () => void }) {
-  return (
-    <button onClick={onClick} className={`text-left rounded-2xl border p-4 transition ${active ? "border-primary bg-card shadow-soft" : "border-border bg-card hover:border-primary/40"}`}>
-      <div className="text-xs uppercase tracking-widest text-muted-foreground">{label}</div>
-      <div className="mt-1 text-2xl font-display">{value}</div>
-    </button>
-  );
-}
 
 /* ---------- CUSTOMERS ---------- */
-function CustomersPanel({ customers, setCustomers, bookings }: { customers: Customer[]; setCustomers: React.Dispatch<React.SetStateAction<Customer[]>>; bookings: Booking[] }) {
+function CustomersPanel({ customers, setCustomers, bookings }: { customers: Customer[]; setCustomers: React.Dispatch<React.SetStateAction<Customer[]>>; bookings: AdminBooking[] }) {
   const [q, setQ] = useState("");
   const filtered = customers.filter((c) => !q || [c.name, c.phone, c.email].join(" ").toLowerCase().includes(q.toLowerCase()));
 
@@ -295,7 +1014,7 @@ function CustomersPanel({ customers, setCustomers, bookings }: { customers: Cust
                   <div className="text-xs">{c.phone}</div>
                 </td>
                 <td className="px-2 py-3 text-muted-foreground">{c.age} • {c.gender}</td>
-                <td className="px-2 py-3">{bookings.filter((b) => b.customerId === c.id).length}</td>
+                <td className="px-2 py-3">{bookings.filter((b) => String(b.patient_id) === String(c.id)).length}</td>
                 <td className="px-2 py-3">
                   <Badge className={c.active ? "bg-mint text-mint-foreground border-transparent" : "bg-secondary text-muted-foreground"}>
                     {c.active ? "Active" : "Inactive"}
@@ -327,69 +1046,246 @@ function CustomersPanel({ customers, setCustomers, bookings }: { customers: Cust
   );
 }
 
+
 /* ---------- DOCTORS ---------- */
-function DoctorsPanel({ doctors, setDoctors }: { doctors: Doctor[]; setDoctors: React.Dispatch<React.SetStateAction<Doctor[]>> }) {
+
+function DoctorsPanel({
+  doctors,
+  onRefresh,
+  loading,
+}: {
+  doctors: ApiDoctor[];
+  onRefresh: () => Promise<void>;
+  loading: boolean;
+}) {
   const [open, setOpen] = useState(false);
-  const [editing, setEditing] = useState<Doctor | null>(null);
-  const [form, setForm] = useState<Partial<Doctor>>({});
+  const [editing, setEditing] = useState<ApiDoctor | null>(null);
 
-  const openNew = () => { setEditing(null); setForm({ active: true, image: "https://images.unsplash.com/photo-1559839734-2b71ea197ec2?w=400" }); setOpen(true); };
-  const openEdit = (d: Doctor) => { setEditing(d); setForm(d); setOpen(true); };
+  const emptyForm = {
+    name: "",
+    qualification: "",
+    experience: "",
+    specialization: "",
+    image_url: "",
+  };
 
-  const save = () => {
-    if (!form.name) { toast.error("Name required"); return; }
-    if (editing) {
-      setDoctors((prev) => prev.map((d) => (d.id === editing.id ? { ...d, ...form } as Doctor : d)));
-      toast.success("Doctor updated");
-    } else {
-      const nd: Doctor = { id: crypto.randomUUID(), active: true, image: "", name: "", qualification: "", experience: "", specialization: "", ...form } as Doctor;
-      setDoctors((prev) => [nd, ...prev]);
-      toast.success("Doctor added");
+  const [form, setForm] = useState(emptyForm);
+
+  const openNew = () => {
+    setEditing(null);
+    setForm(emptyForm);
+    setOpen(true);
+  };
+
+  const openEdit = (d: ApiDoctor) => {
+    setEditing(d);
+    setForm({
+      name: d.name,
+      qualification: d.qualification,
+      experience: String(d.experience),
+      specialization: d.specialization,
+      image_url: d.image_url ?? "",
+    });
+    setOpen(true);
+  };
+
+  const save = async () => {
+    if (
+      !form.name.trim() ||
+      !form.qualification.trim() ||
+      !form.specialization.trim() ||
+      form.experience.trim() === ""
+    ) {
+      toast.error("Please fill in all required fields");
+      return;
     }
-    setOpen(false);
+
+    const experience = Number(form.experience);
+
+    if (!Number.isInteger(experience) || experience < 0) {
+      toast.error("Experience must be a valid non-negative number");
+      return;
+    }
+
+    const payload = {
+      name: form.name.trim(),
+      qualification: form.qualification.trim(),
+      experience,
+      specialization: form.specialization.trim(),
+      bio: null,
+      image_url: form.image_url.trim() || null,
+    };
+
+    try {
+      if (editing) {
+        await updateDoctor(editing.id, payload);
+        toast.success("Doctor updated successfully");
+      } else {
+        await createDoctor(payload);
+        toast.success("Doctor added successfully");
+      }
+
+      await onRefresh();
+      setOpen(false);
+      setEditing(null);
+      setForm(emptyForm);
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Failed to save doctor",
+      );
+    }
+  };
+
+  const toggleStatus = async (d: ApiDoctor) => {
+    try {
+      await updateDoctorStatus(d.id, !d.is_active);
+      await onRefresh();
+      toast.success(d.is_active ? "Doctor deactivated" : "Doctor activated");
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Failed to update status",
+      );
+    }
   };
 
   return (
     <div className="space-y-4">
       <div className="flex justify-end">
-        <Button className="rounded-full" onClick={openNew}><Plus className="size-4" /> Add doctor</Button>
+        <Button className="rounded-full" onClick={openNew}>
+          <Plus className="size-4" /> Add doctor
+        </Button>
       </div>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {doctors.map((d) => (
-          <div key={d.id} className="rounded-3xl border border-border bg-card p-5 shadow-soft flex gap-4">
-            <img src={d.image} alt={d.name} className="size-20 rounded-2xl object-cover" />
-            <div className="flex-1">
-              <div className="flex items-center justify-between">
-                <div className="font-semibold">{d.name}</div>
-                <Badge className={d.active ? "bg-mint text-mint-foreground" : "bg-secondary text-muted-foreground"}>{d.active ? "Active" : "Off"}</Badge>
-              </div>
-              <div className="text-xs text-primary mt-1">{d.specialization}</div>
-              <div className="text-xs text-muted-foreground mt-1">{d.qualification}</div>
-              <div className="mt-3 flex gap-2">
-                <Button size="sm" variant="ghost" className="rounded-full" onClick={() => openEdit(d)}><Pencil className="size-3.5" /> Edit</Button>
-                <Button size="sm" variant="ghost" className="rounded-full" onClick={() => {
-                  setDoctors((prev) => prev.map((x) => (x.id === d.id ? { ...x, active: !x.active } : x)));
-                  toast.success(d.active ? "Deactivated" : "Activated");
-                }}>{d.active ? "Deactivate" : "Activate"}</Button>
+
+      {loading ? (
+        <div className="text-center py-10 text-muted-foreground">
+          Loading doctors...
+        </div>
+      ) : doctors.length === 0 ? (
+        <div className="text-center py-10 text-muted-foreground">
+          No doctors added yet. Click "Add doctor" to get started.
+        </div>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {doctors.map((d) => (
+            <div
+              key={d.id}
+              className="rounded-3xl border border-border bg-card p-5 shadow-soft flex gap-4"
+            >
+              {d.image_url ? (
+                <img
+                  src={d.image_url}
+                  alt={d.name}
+                  className="size-20 rounded-2xl object-cover"
+                />
+              ) : (
+                <div className="size-20 rounded-2xl bg-secondary flex items-center justify-center">
+                  <Stethoscope className="size-8 text-muted-foreground" />
+                </div>
+              )}
+
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="font-semibold truncate">{d.name}</div>
+                  <Badge
+                    className={
+                      d.is_active
+                        ? "bg-mint text-mint-foreground"
+                        : "bg-secondary text-muted-foreground"
+                    }
+                  >
+                    {d.is_active ? "Active" : "Off"}
+                  </Badge>
+                </div>
+
+                <div className="text-xs text-primary mt-1">
+                  {d.specialization}
+                </div>
+
+                <div className="text-xs text-muted-foreground mt-1">
+                  {d.qualification}
+                </div>
+
+                <div className="text-xs text-muted-foreground mt-1">
+                  {d.experience} years experience
+                </div>
+
+                <div className="mt-3 flex gap-2 flex-wrap">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="rounded-full"
+                    onClick={() => openEdit(d)}
+                  >
+                    <Pencil className="size-3.5" /> Edit
+                  </Button>
+
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="rounded-full"
+                    onClick={() => toggleStatus(d)}
+                  >
+                    {d.is_active ? "Deactivate" : "Activate"}
+                  </Button>
+                </div>
               </div>
             </div>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
-          <DialogHeader><DialogTitle>{editing ? "Edit doctor" : "Add doctor"}</DialogTitle></DialogHeader>
+          <DialogHeader>
+            <DialogTitle>
+              {editing ? "Edit doctor" : "Add doctor"}
+            </DialogTitle>
+          </DialogHeader>
+
           <div className="grid gap-3">
-            <Field label="Name" value={form.name ?? ""} onChange={(v) => setForm({ ...form, name: v })} />
-            <Field label="Qualification" value={form.qualification ?? ""} onChange={(v) => setForm({ ...form, qualification: v })} />
-            <Field label="Experience" value={form.experience ?? ""} onChange={(v) => setForm({ ...form, experience: v })} />
-            <Field label="Specialization" value={form.specialization ?? ""} onChange={(v) => setForm({ ...form, specialization: v })} />
-            <Field label="Image URL" value={form.image ?? ""} onChange={(v) => setForm({ ...form, image: v })} />
+            <Field
+              label="Name"
+              value={form.name}
+              onChange={(v) => setForm({ ...form, name: v })}
+            />
+
+            <Field
+              label="Qualification"
+              value={form.qualification}
+              onChange={(v) => setForm({ ...form, qualification: v })}
+            />
+
+            <Field
+              label="Experience (years)"
+              value={form.experience}
+              onChange={(v) => setForm({ ...form, experience: v })}
+            />
+
+            <Field
+              label="Specialization"
+              value={form.specialization}
+              onChange={(v) => setForm({ ...form, specialization: v })}
+            />
+
+            <Field
+              label="Image URL"
+              value={form.image_url}
+              onChange={(v) => setForm({ ...form, image_url: v })}
+            />
           </div>
+
           <DialogFooter>
-            <Button variant="outline" className="rounded-full" onClick={() => setOpen(false)}>Cancel</Button>
-            <Button className="rounded-full" onClick={save}>Save</Button>
+            <Button
+              variant="outline"
+              className="rounded-full"
+              onClick={() => setOpen(false)}
+            >
+              Cancel
+            </Button>
+
+            <Button className="rounded-full" onClick={save}>
+              Save
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -398,111 +1294,382 @@ function DoctorsPanel({ doctors, setDoctors }: { doctors: Doctor[]; setDoctors: 
 }
 
 /* ---------- SERVICES ---------- */
-function ServicesPanel({ services, setServices, doctors }: { services: Service[]; setServices: React.Dispatch<React.SetStateAction<Service[]>>; doctors: Doctor[] }) {
+
+function ServicesPanel() {
+  const [services, setServices] = useState<ApiService[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [open, setOpen] = useState(false);
-  const [editing, setEditing] = useState<Service | null>(null);
-  const [form, setForm] = useState<Partial<Service>>({});
+  const [editing, setEditing] = useState<ApiService | null>(null);
 
-  const openNew = () => { setEditing(null); setForm({ active: true, type: "General", price: 500, duration: "30 min", doctorId: doctors[0]?.id, image: "https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=600" }); setOpen(true); };
-  const openEdit = (s: Service) => { setEditing(s); setForm(s); setOpen(true); };
+  const emptyForm = {
+    name: "",
+    category: "GENERAL" as "GENERAL" | "SPECIALIZED",
+    image_url: "",
+    short_description: "",
+    full_description: "",
+    benefits: "",
+    duration_minutes: 30,
+    price: 500,
+    display_order: 0,
+  };
 
-  const save = () => {
-    if (!form.name) { toast.error("Name required"); return; }
-    if (editing) {
-      setServices((prev) => prev.map((s) => (s.id === editing.id ? { ...s, ...form } as Service : s)));
-      toast.success("Service updated");
-    } else {
-      const nd: Service = {
-        id: crypto.randomUUID(), slug: (form.name ?? "svc").toLowerCase().replace(/\s+/g, "-"),
-        name: "", type: "General", shortDescription: "", description: "", benefits: [],
-        duration: "30 min", price: 500, doctorId: doctors[0].id, image: "", active: true, icon: "Activity",
-        ...form,
-      } as Service;
-      setServices((prev) => [nd, ...prev]);
-      toast.success("Service added");
+  const [form, setForm] = useState(emptyForm);
+
+  const loadServices = async () => {
+    try {
+      setLoading(true);
+      const data = await getAdminServices();
+      setServices(data);
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Unable to load services"
+      );
+    } finally {
+      setLoading(false);
     }
-    setOpen(false);
+  };
+
+  useEffect(() => {
+    loadServices();
+  }, []);
+
+  const openNew = () => {
+    setEditing(null);
+    setForm(emptyForm);
+    setOpen(true);
+  };
+
+  const openEdit = (service: ApiService) => {
+    setEditing(service);
+    setForm({
+      name: service.name,
+      category: service.category,
+      image_url: service.image_url ?? "",
+      short_description: service.short_description,
+      full_description: service.full_description,
+      benefits: (service.benefits ?? []).join("\n"),
+      duration_minutes: service.duration_minutes ?? 30,
+      price: Number(service.price ?? 0),
+      display_order: service.display_order,
+    });
+    setOpen(true);
+  };
+
+  const save = async () => {
+    if (!form.name.trim()) {
+      toast.error("Service name is required");
+      return;
+    }
+
+    if (!form.short_description.trim() || !form.full_description.trim()) {
+      toast.error("Please enter both descriptions");
+      return;
+    }
+
+    if (form.image_url.trim()) {
+      try {
+        const url = new URL(form.image_url.trim());
+        if (!["http:", "https:"].includes(url.protocol)) {
+          throw new Error();
+        }
+      } catch {
+        toast.error("Please enter a valid image URL");
+        return;
+      }
+    }
+
+    const payload: ServicePayload = {
+      name: form.name.trim(),
+      category: form.category,
+      image_url: form.image_url.trim() || null,
+      short_description: form.short_description.trim(),
+      full_description: form.full_description.trim(),
+      benefits: form.benefits
+        .split("\n")
+        .map((item) => item.trim())
+        .filter(Boolean),
+      duration_minutes: Number(form.duration_minutes) || null,
+      price: Number(form.price),
+      display_order: Number(form.display_order) || 0,
+    };
+
+    try {
+      setSaving(true);
+
+      if (editing) {
+        await updateService(editing.id, payload);
+        toast.success("Service updated successfully");
+      } else {
+        await createService(payload);
+        toast.success("Service added successfully");
+      }
+
+      setOpen(false);
+      await loadServices();
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Unable to save service"
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const toggleStatus = async (service: ApiService, active: boolean) => {
+    try {
+      const updated = await updateServiceStatus(service.id, active);
+
+      setServices((previous) =>
+        previous.map((item) =>
+          item.id === updated.id ? updated : item
+        )
+      );
+
+      toast.success(active ? "Service activated" : "Service deactivated");
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Unable to update status"
+      );
+    }
   };
 
   return (
     <div className="space-y-4">
       <div className="flex justify-end">
-        <Button className="rounded-full" onClick={openNew}><Plus className="size-4" /> Add service</Button>
+        <Button className="rounded-full" onClick={openNew}>
+          <Plus className="size-4" /> Add service
+        </Button>
       </div>
+
       <div className="rounded-3xl border border-border bg-card overflow-hidden shadow-soft">
         <table className="w-full text-sm">
           <thead className="text-xs uppercase tracking-widest text-muted-foreground bg-secondary/50">
             <tr>
               <th className="text-left px-4 py-3">Service</th>
               <th className="text-left px-4 py-3">Type</th>
-              <th className="text-left px-4 py-3">Doctor</th>
               <th className="text-left px-4 py-3">Duration</th>
               <th className="text-left px-4 py-3">Price</th>
               <th className="text-left px-4 py-3">Status</th>
               <th className="text-right px-4 py-3">Action</th>
             </tr>
           </thead>
+
           <tbody>
-            {services.map((s) => (
-              <tr key={s.id} className="border-t border-border">
-                <td className="px-4 py-3 font-medium">{s.name}</td>
-                <td className="px-4 py-3">
-                  <Badge className={s.type === "Specialized" ? "bg-primary text-primary-foreground" : "bg-mint text-mint-foreground"}>{s.type}</Badge>
-                </td>
-                <td className="px-4 py-3 text-muted-foreground">{doctors.find((d) => d.id === s.doctorId)?.name}</td>
-                <td className="px-4 py-3">{s.duration}</td>
-                <td className="px-4 py-3">₹{s.price}</td>
-                <td className="px-4 py-3">
-                  <Switch checked={s.active} onCheckedChange={(v) => {
-                    setServices((prev) => prev.map((x) => (x.id === s.id ? { ...x, active: v } : x)));
-                  }} />
-                </td>
-                <td className="px-4 py-3 text-right">
-                  <Button size="sm" variant="ghost" className="rounded-full" onClick={() => openEdit(s)}><Pencil className="size-3.5" /> Edit</Button>
+            {loading ? (
+              <tr>
+                <td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">
+                  Loading services...
                 </td>
               </tr>
-            ))}
+            ) : services.length === 0 ? (
+              <tr>
+                <td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">
+                  No services found. Add your first service.
+                </td>
+              </tr>
+            ) : (
+              services.map((service) => (
+                <tr key={service.id} className="border-t border-border">
+                  <td className="px-4 py-3 font-medium">{service.name}</td>
+
+                  <td className="px-4 py-3">
+                    <Badge
+                      className={
+                        service.category === "SPECIALIZED"
+                          ? "bg-primary text-primary-foreground"
+                          : "bg-mint text-mint-foreground"
+                      }
+                    >
+                      {service.category === "SPECIALIZED"
+                        ? "Specialized"
+                        : "General"}
+                    </Badge>
+                  </td>
+
+                  <td className="px-4 py-3">
+                    {service.duration_minutes
+                      ? `${service.duration_minutes} min`
+                      : "—"}
+                  </td>
+
+                  <td className="px-4 py-3">
+                    {service.price != null ? `₹${service.price}` : "—"}
+                  </td>
+
+                  <td className="px-4 py-3">
+                    <Switch
+                      checked={service.is_active}
+                      onCheckedChange={(value) =>
+                        toggleStatus(service, value)
+                      }
+                    />
+                  </td>
+
+                  <td className="px-4 py-3 text-right">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="rounded-full"
+                      onClick={() => openEdit(service)}
+                    >
+                      <Pencil className="size-3.5" /> Edit
+                    </Button>
+                  </td>
+                </tr>
+              ))
+            )}
           </tbody>
         </table>
       </div>
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-lg">
-          <DialogHeader><DialogTitle>{editing ? "Edit service" : "Add service"}</DialogTitle></DialogHeader>
-          <div className="grid gap-3 max-h-[60vh] overflow-y-auto pr-1">
-            <Field label="Name" value={form.name ?? ""} onChange={(v) => setForm({ ...form, name: v })} />
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <Label>Type</Label>
-                <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value as Service["type"] })} className="mt-2 h-10 w-full rounded-xl border border-input bg-background px-3 text-sm">
-                  <option>General</option>
-                  <option>Specialized</option>
-                </select>
-              </div>
-              <div>
-                <Label>Doctor</Label>
-                <select value={form.doctorId} onChange={(e) => setForm({ ...form, doctorId: e.target.value })} className="mt-2 h-10 w-full rounded-xl border border-input bg-background px-3 text-sm">
-                  {doctors.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-                </select>
-              </div>
-            </div>
-            <Field label="Short description" value={form.shortDescription ?? ""} onChange={(v) => setForm({ ...form, shortDescription: v })} />
+          <DialogHeader>
+            <DialogTitle>
+              {editing ? "Edit service" : "Add service"}
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="grid gap-3 max-h-[60vh] overflow-y-auto px-2 py-1">
+            <Field
+              label="Service name"
+              value={form.name}
+              onChange={(v) => setForm({ ...form, name: v })}
+            />
+
             <div>
-              <Label>Description</Label>
-              <textarea value={form.description ?? ""} onChange={(e) => setForm({ ...form, description: e.target.value })} className="mt-2 min-h-24 w-full rounded-xl border border-input bg-background p-3 text-sm" />
+              <Label>Type</Label>
+              <select
+                value={form.category}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    category: e.target.value as "GENERAL" | "SPECIALIZED",
+                  })
+                }
+                className="mt-2 h-10 w-full rounded-xl border border-input bg-background px-3 text-sm"
+              >
+                <option value="GENERAL">General</option>
+                <option value="SPECIALIZED">Specialized</option>
+              </select>
             </div>
+
+            <Field
+              label="Short description"
+              value={form.short_description}
+              onChange={(v) => setForm({ ...form, short_description: v })}
+            />
+
+            <div>
+              <Label>Full description</Label>
+              <textarea
+                value={form.full_description}
+                onChange={(e) =>
+                  setForm({ ...form, full_description: e.target.value })
+                }
+                className="mt-2 min-h-24 w-full rounded-xl border border-input bg-background p-3 text-sm"
+              />
+            </div>
+
+            <div>
+              <Label>Benefits (one per line)</Label>
+              <textarea
+                value={form.benefits}
+                onChange={(e) =>
+                  setForm({ ...form, benefits: e.target.value })
+                }
+                className="mt-2 min-h-24 w-full rounded-xl border border-input bg-background p-3 text-sm"
+                placeholder={"Improved mobility\nReduced pain\nBetter flexibility"}
+              />
+            </div>
+
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Duration" value={form.duration ?? ""} onChange={(v) => setForm({ ...form, duration: v })} />
+              <div>
+                <Label>Duration (minutes)</Label>
+                <Input
+                type="text"
+                inputMode="numeric"
+                value={form.duration_minutes}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    duration_minutes: e.target.value.replace(/\D/g, "") as any,
+                  })
+                }
+                placeholder="e.g. 45"
+                className="mt-2 rounded-xl"
+              />
+              </div>
+
               <div>
                 <Label>Price (₹)</Label>
-                <Input type="number" value={form.price ?? 0} onChange={(e) => setForm({ ...form, price: Number(e.target.value) })} className="mt-2 rounded-xl" />
+                <Input
+                  type="number"
+                  min="0"
+                  value={form.price}
+                  onChange={(e) =>
+                    setForm({ ...form, price: Number(e.target.value) })
+                  }
+                  className="mt-2 rounded-xl"
+                />
               </div>
             </div>
-            <Field label="Image URL" value={form.image ?? ""} onChange={(v) => setForm({ ...form, image: v })} />
+
+            <Field
+              label="Cloudinary image URL"
+              value={form.image_url}
+              onChange={(v) => setForm({ ...form, image_url: v })}
+            />
+
+            {form.image_url.trim() && (
+              <div>
+                <Label>Image preview</Label>
+                <img
+                  src={form.image_url}
+                  alt="Service preview"
+                  className="mt-2 h-36 w-full rounded-xl object-cover border"
+                  onError={(e) => {
+                    e.currentTarget.style.display = "none";
+                  }}
+                />
+              </div>
+            )}
+
+            <div>
+              <Label>Display order</Label>
+              <Input
+                type="number"
+                min="0"
+                value={form.display_order}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    display_order: Number(e.target.value),
+                  })
+                }
+                className="mt-2 rounded-xl"
+              />
+            </div>
           </div>
+
           <DialogFooter>
-            <Button variant="outline" className="rounded-full" onClick={() => setOpen(false)}>Cancel</Button>
-            <Button className="rounded-full" onClick={save}>Save</Button>
+            <Button
+              variant="outline"
+              className="rounded-full"
+              onClick={() => setOpen(false)}
+              disabled={saving}
+            >
+              Cancel
+            </Button>
+
+            <Button
+              className="rounded-full"
+              onClick={save}
+              disabled={saving}
+            >
+              {saving ? "Saving..." : "Save"}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -511,62 +1678,292 @@ function ServicesPanel({ services, setServices, doctors }: { services: Service[]
 }
 
 /* ---------- AVAILABILITY ---------- */
-function AvailabilityPanel() {
-  const [days, setDays] = useState(availability.workingDays);
-  const [start, setStart] = useState(availability.startTime);
-  const [end, setEnd] = useState(availability.endTime);
-  const [dur, setDur] = useState(availability.slotDuration);
-  const [lunchStart, setLunchStart] = useState(availability.lunch.start);
-  const [lunchEnd, setLunchEnd] = useState(availability.lunch.end);
+const WEEKDAY_OPTIONS = [
+  { label: "Mon", value: "MONDAY" },
+  { label: "Tue", value: "TUESDAY" },
+  { label: "Wed", value: "WEDNESDAY" },
+  { label: "Thu", value: "THURSDAY" },
+  { label: "Fri", value: "FRIDAY" },
+  { label: "Sat", value: "SATURDAY" },
+  { label: "Sun", value: "SUNDAY" },
+];
 
-  const allDays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+function dateInputValue(date: Date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function displayRuleDate(value: string) {
+  return new Date(`${value}T00:00:00`).toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+function AvailabilityPanel() {
+  const today = dateInputValue(new Date());
+  const defaultEnd = new Date();
+  defaultEnd.setMonth(defaultEnd.getMonth() + 3);
+
+  const [rules, setRules] = useState<AvailabilityRule[]>([]);
+  const [loadingRules, setLoadingRules] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [generatingRuleId, setGeneratingRuleId] = useState<number | null>(null);
+  const [editingRuleId, setEditingRuleId] = useState<number | null>(null);
+
+  const [startDate, setStartDate] = useState(today);
+  const [endDate, setEndDate] = useState(dateInputValue(defaultEnd));
+  const [days, setDays] = useState<string[]>(["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"]);
+  const [startTime, setStartTime] = useState("09:00");
+  const [endTime, setEndTime] = useState("18:00");
+  const [lunchStart, setLunchStart] = useState("13:00");
+  const [lunchEnd, setLunchEnd] = useState("14:00");
+  const [slotDuration, setSlotDuration] = useState(30);
+
+  const loadRules = async () => {
+    setLoadingRules(true);
+    try {
+      const data = await getAvailabilityRules();
+      setRules(data);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Unable to load availability rules.");
+    } finally {
+      setLoadingRules(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadRules();
+  }, []);
+
+  const resetForm = () => {
+    const nextEnd = new Date();
+    nextEnd.setMonth(nextEnd.getMonth() + 3);
+    setStartDate(today);
+    setEndDate(dateInputValue(nextEnd));
+    setDays(["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"]);
+    setStartTime("09:00");
+    setEndTime("18:00");
+    setLunchStart("13:00");
+    setLunchEnd("14:00");
+    setSlotDuration(30);
+    setEditingRuleId(null);
+  };
+
+  const saveRule = async () => {
+    if (!startDate || !endDate || endDate < startDate) {
+      toast.error("Choose a valid starting and ending date.");
+      return;
+    }
+    if (!days.length) {
+      toast.error("Select at least one working day.");
+      return;
+    }
+    if (endTime <= startTime) {
+      toast.error("Clinic closing time must be later than opening time.");
+      return;
+    }
+    if (lunchStart || lunchEnd) {
+      if (!lunchStart || !lunchEnd || lunchStart <= startTime || lunchEnd <= lunchStart || lunchEnd >= endTime) {
+        toast.error("Enter a valid lunch break within clinic hours, or clear both break fields.");
+        return;
+      }
+    }
+    if (!Number.isInteger(slotDuration) || slotDuration <= 0 || slotDuration > 480) {
+      toast.error("Slot duration must be between 1 and 480 minutes.");
+      return;
+    }
+
+    const payload: AvailabilityRulePayload = {
+      start_date: startDate,
+      end_date: endDate,
+      weekdays: days,
+      start_time: startTime,
+      end_time: endTime,
+      slot_duration_minutes: slotDuration,
+      break_start_time: lunchStart || null,
+      break_end_time: lunchEnd || null,
+    };
+
+    setSaving(true);
+    try {
+      let savedRule: AvailabilityRule;
+      if (editingRuleId !== null) {
+        savedRule = await updateAvailabilityRule(editingRuleId, payload);
+        toast.success("Availability rule updated.");
+      } else {
+        savedRule = await createAvailabilityRule(payload);
+        toast.success("Availability rule created.");
+      }
+
+      // Generate slots using the existing backend endpoint. The backend service
+      // preserves occupied slots while reconciling eligible generated slots.
+      setGeneratingRuleId(savedRule.id);
+      try {
+        const result = await generateSlotsForRule(savedRule.id);
+        toast.success(
+          `Slots generated: ${result.slots_created} created, ${result.occupied_slots_preserved} occupied slots preserved.`,
+        );
+      } catch (generationError) {
+        toast.error(
+          generationError instanceof Error
+            ? `Rule saved, but slot generation failed: ${generationError.message}`
+            : "Rule saved, but slot generation failed.",
+        );
+      }
+
+      await loadRules();
+      resetForm();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Unable to save availability rule.");
+    } finally {
+      setSaving(false);
+      setGeneratingRuleId(null);
+    }
+  };
+
+  const editRule = (rule: AvailabilityRule) => {
+    setEditingRuleId(rule.id);
+    setStartDate(rule.start_date);
+    setEndDate(rule.end_date);
+    setDays(rule.weekdays);
+    setStartTime(rule.start_time.slice(0, 5));
+    setEndTime(rule.end_time.slice(0, 5));
+    setLunchStart(rule.break_start_time?.slice(0, 5) ?? "");
+    setLunchEnd(rule.break_end_time?.slice(0, 5) ?? "");
+    setSlotDuration(rule.slot_duration_minutes);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const toggleRuleStatus = async (rule: AvailabilityRule) => {
+    try {
+      await updateAvailabilityRuleStatus(rule.id, !rule.is_active);
+      toast.success(`Availability rule ${rule.is_active ? "deactivated" : "activated"}.`);
+      await loadRules();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Unable to update rule status.");
+    }
+  };
 
   return (
     <div className="space-y-6">
       <div className="rounded-3xl border border-border bg-card p-6 shadow-soft">
-        <h3 className="text-lg font-semibold">Working days</h3>
-        <div className="mt-4 flex flex-wrap gap-2">
-          {allDays.map((d) => {
-            const on = days.includes(d);
-            return (
-              <button
-                key={d}
-                onClick={() => setDays((prev) => (on ? prev.filter((x) => x !== d) : [...prev, d]))}
-                className={`rounded-full px-4 py-2 text-sm border transition ${on ? "bg-primary text-primary-foreground border-primary" : "bg-background border-border"}`}
-              >{d}</button>
-            );
-          })}
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h3 className="text-lg font-semibold">{editingRuleId !== null ? "Edit availability rule" : "Create availability"}</h3>
+            <p className="mt-1 text-sm text-muted-foreground">Set the date range and recurring working hours for the clinic.</p>
+          </div>
+          {editingRuleId !== null && (
+            <Button type="button" variant="outline" className="rounded-full" onClick={resetForm}>Cancel edit</Button>
+          )}
+        </div>
+
+        <div className="mt-5 grid gap-4 sm:grid-cols-2">
+          <div>
+            <Label htmlFor="availability-start-date">Starting date</Label>
+            <Input id="availability-start-date" type="date" value={startDate} min={today} onChange={(e) => setStartDate(e.target.value)} className="mt-2 rounded-xl" />
+          </div>
+          <div>
+            <Label htmlFor="availability-end-date">Ending date</Label>
+            <Input id="availability-end-date" type="date" value={endDate} min={startDate || today} onChange={(e) => setEndDate(e.target.value)} className="mt-2 rounded-xl" />
+          </div>
+        </div>
+
+        <div className="mt-5">
+          <h4 className="text-sm font-semibold">Working days</h4>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {WEEKDAY_OPTIONS.map((day) => {
+              const selected = days.includes(day.value);
+              return (
+                <button key={day.value} type="button" aria-pressed={selected}
+                  onClick={() => setDays((current) => selected ? current.filter((item) => item !== day.value) : [...current, day.value])}
+                  className={`rounded-full border px-4 py-2 text-sm transition ${selected ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background hover:bg-secondary"}`}>
+                  {day.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="mt-6 grid gap-6 lg:grid-cols-2">
+          <div className="rounded-2xl border border-border p-4">
+            <h4 className="font-semibold">Hours & slots</h4>
+            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <TimeField label="Start" value={startTime} onChange={setStartTime} />
+              <TimeField label="End" value={endTime} onChange={setEndTime} />
+              <TimeField label="Lunch start" value={lunchStart} onChange={setLunchStart} />
+              <TimeField label="Lunch end" value={lunchEnd} onChange={setLunchEnd} />
+            </div>
+            <div className="mt-4">
+              <Label htmlFor="availability-slot-duration">Slot duration (minutes)</Label>
+              <Input id="availability-slot-duration" type="number" min="1" max="480" value={slotDuration} onChange={(e) => setSlotDuration(Number(e.target.value))} className="mt-2 rounded-xl" />
+            </div>
+            <Button className="mt-5 rounded-full" onClick={saveRule} disabled={saving}>
+              {saving ? "Saving..." : editingRuleId !== null ? "Update availability" : "Save availability"}
+            </Button>
+          </div>
+
+          <div className="rounded-2xl border border-border p-4">
+            <h4 className="font-semibold">Block holidays</h4>
+            <p className="mt-1 text-sm text-muted-foreground">Add dates when the clinic is closed.</p>
+            <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+              <Input type="date" className="min-w-0 rounded-xl" />
+              <Button variant="outline" className="rounded-full" onClick={() => toast.info("Holiday integration will be connected separately.")}>Add</Button>
+            </div>
+            <p className="mt-4 text-xs text-muted-foreground">Holiday management is not connected in this availability integration.</p>
+          </div>
         </div>
       </div>
 
-      <div className="grid md:grid-cols-2 gap-6">
-        <div className="rounded-3xl border border-border bg-card p-6 shadow-soft space-y-4">
-          <h3 className="text-lg font-semibold">Hours & slots</h3>
-          <div className="grid grid-cols-2 gap-3">
-            <TimeField label="Start" value={start} onChange={setStart} />
-            <TimeField label="End" value={end} onChange={setEnd} />
-            <TimeField label="Lunch start" value={lunchStart} onChange={setLunchStart} />
-            <TimeField label="Lunch end" value={lunchEnd} onChange={setLunchEnd} />
-          </div>
+      <div className="rounded-3xl border border-border bg-card p-6 shadow-soft">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <Label>Slot duration (minutes)</Label>
-            <Input type="number" value={dur} onChange={(e) => setDur(Number(e.target.value))} className="mt-2 rounded-xl" />
+            <h3 className="text-lg font-semibold">Existing availability rules</h3>
+            <p className="mt-1 text-sm text-muted-foreground">Manage the clinic's saved date ranges and working hours.</p>
           </div>
-          <Button className="rounded-full" onClick={() => toast.success("Availability saved")}>Save availability</Button>
+          <Badge variant="secondary">{rules.length} rules</Badge>
         </div>
 
-        <div className="rounded-3xl border border-border bg-card p-6 shadow-soft">
-          <h3 className="text-lg font-semibold">Block holidays</h3>
-          <p className="mt-1 text-sm text-muted-foreground">Add dates when the clinic is closed.</p>
-          <div className="mt-4 flex gap-2">
-            <Input type="date" className="rounded-xl" />
-            <Button variant="outline" className="rounded-full" onClick={() => toast.success("Holiday blocked")}>Add</Button>
+        {loadingRules ? (
+          <p className="py-8 text-center text-sm text-muted-foreground">Loading availability rules...</p>
+        ) : rules.length === 0 ? (
+          <div className="mt-5 rounded-2xl border border-dashed border-border px-4 py-10 text-center">
+            <CalendarCheck className="mx-auto size-8 text-muted-foreground" />
+            <p className="mt-3 font-medium">No availability rules found</p>
+            <p className="mt-1 text-sm text-muted-foreground">Create your first rule above.</p>
           </div>
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Badge className="bg-secondary text-muted-foreground">15 Aug 2026 — Independence Day</Badge>
-            <Badge className="bg-secondary text-muted-foreground">2 Oct 2026 — Gandhi Jayanti</Badge>
+        ) : (
+          <div className="mt-5 space-y-3">
+            {rules.map((rule) => (
+              <div key={rule.id} className="flex flex-col gap-4 rounded-2xl border border-border p-4 lg:flex-row lg:items-center lg:justify-between">
+                <div className="min-w-0 space-y-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="font-semibold">{displayRuleDate(rule.start_date)} – {displayRuleDate(rule.end_date)}</p>
+                    <Badge variant={rule.is_active ? "default" : "secondary"}>{rule.is_active ? "Active" : "Inactive"}</Badge>
+                  </div>
+                  <p className="text-sm text-muted-foreground">
+                    {rule.weekdays.map((value) => WEEKDAY_OPTIONS.find((day) => day.value === value)?.label ?? value).join(", ")} · {rule.start_time.slice(0, 5)}–{rule.end_time.slice(0, 5)}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Lunch: {rule.break_start_time?.slice(0, 5) ?? "—"}–{rule.break_end_time?.slice(0, 5) ?? "—"} · {rule.slot_duration_minutes}-minute slots
+                  </p>
+                </div>
+                <div className="flex shrink-0 flex-wrap gap-2">
+                  <Button type="button" variant="outline" className="rounded-full" onClick={() => editRule(rule)}>
+                    <Pencil className="mr-2 size-4" />Edit
+                  </Button>
+                  <Button type="button" variant="outline" className="rounded-full" onClick={() => toggleRuleStatus(rule)}>
+                    {rule.is_active ? "Deactivate" : "Activate"}
+                  </Button>
+                </div>
+              </div>
+            ))}
           </div>
-        </div>
+        )}
+        {generatingRuleId !== null && <p className="mt-3 text-xs text-muted-foreground">Generating slots for rule #{generatingRuleId}...</p>}
       </div>
     </div>
   );
@@ -580,6 +1977,380 @@ function TimeField({ label, value, onChange }: { label: string; value: string; o
     </div>
   );
 }
+
+/*----------- PAIN CONDITION MANAGEMENT ----------*/
+
+function PainConditionsPanel() {
+  const [conditions, setConditions] = useState<PainCondition[]>([]);
+  const [loadingConditions, setLoadingConditions] = useState(true);
+  const [savingCondition, setSavingCondition] = useState(false);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [editingId, setEditingId] = useState<number | null>(null);
+
+  const [name, setName] = useState("");
+  const [displayOrder, setDisplayOrder] = useState(0);
+  const [deleteTarget, setDeleteTarget] =
+    useState<PainCondition | null>(null);
+
+  const loadConditions = useCallback(async () => {
+    setLoadingConditions(true);
+
+    try {
+      const data = await getAdminPainConditions();
+      setConditions(data);
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Unable to load pain conditions."
+      );
+    } finally {
+      setLoadingConditions(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadConditions();
+  }, [loadConditions]);
+
+  const resetForm = () => {
+    setEditingId(null);
+    setName("");
+    setDisplayOrder(0);
+  };
+
+  const beginEdit = (condition: PainCondition) => {
+    setEditingId(condition.id);
+    setName(condition.name);
+    setDisplayOrder(condition.display_order);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const saveCondition = async () => {
+    const trimmedName = name.trim();
+
+    if (trimmedName.length < 2) {
+      toast.error("Enter a condition name with at least 2 characters.");
+      return;
+    }
+
+    if (
+      !Number.isInteger(displayOrder) ||
+      displayOrder < 0
+    ) {
+      toast.error("Display order must be a non-negative whole number.");
+      return;
+    }
+
+    setSavingCondition(true);
+
+    try {
+      const payload = {
+        name: trimmedName,
+        display_order: displayOrder,
+      };
+
+      if (editingId !== null) {
+        await updatePainCondition(editingId, payload);
+        toast.success("Pain condition updated.");
+      } else {
+        await createPainCondition(payload);
+        toast.success("Pain condition added.");
+      }
+
+      resetForm();
+      await loadConditions();
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Unable to save pain condition."
+      );
+    } finally {
+      setSavingCondition(false);
+    }
+  };
+
+  const toggleActive = async (condition: PainCondition) => {
+    try {
+      await updatePainConditionStatus(
+        condition.id,
+        !condition.is_active
+      );
+
+      toast.success(
+        condition.is_active
+          ? "Pain condition deactivated."
+          : "Pain condition activated."
+      );
+
+      await loadConditions();
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Unable to update status."
+      );
+    }
+  };
+
+  const removeCondition = async () => {
+    if (!deleteTarget) return;
+
+    setDeletingId(deleteTarget.id);
+
+    try {
+      await deletePainCondition(deleteTarget.id);
+
+      toast.success("Pain condition deleted.");
+      setDeleteTarget(null);
+
+      await loadConditions();
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Unable to delete pain condition."
+      );
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+
+      {/* Add / Edit Form */}
+      <div className="rounded-3xl border border-border bg-card p-6 shadow-soft">
+
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-xl font-semibold">
+              Pain conditions
+            </h2>
+
+            <p className="mt-1 text-sm text-muted-foreground">
+              Manage the conditions customers can select while
+              requesting an appointment.
+            </p>
+          </div>
+
+          <Button
+            variant="outline"
+            className="rounded-full"
+            onClick={() => void loadConditions()}
+            disabled={loadingConditions}
+          >
+            Refresh list
+          </Button>
+        </div>
+
+        <div className="mt-6 grid gap-4 sm:grid-cols-[1fr_150px_auto_auto] sm:items-end">
+
+          <div>
+            <Label htmlFor="pain-condition-name">
+              Condition name
+            </Label>
+
+            <Input
+              id="pain-condition-name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="e.g. Lower Back Pain"
+              maxLength={100}
+              className="mt-2 rounded-xl"
+            />
+          </div>
+
+          <div>
+            <Label htmlFor="pain-condition-order">
+              Display order
+            </Label>
+
+            <Input
+              id="pain-condition-order"
+              type="number"
+              min="0"
+              step="1"
+              value={displayOrder}
+              onChange={(e) =>
+                setDisplayOrder(Number(e.target.value))
+              }
+              className="mt-2 rounded-xl"
+            />
+          </div>
+
+          <Button
+            className="rounded-full"
+            onClick={() => void saveCondition()}
+            disabled={savingCondition}
+          >
+            {savingCondition
+              ? "Saving..."
+              : editingId !== null
+                ? "Update condition"
+                : "Add condition"}
+          </Button>
+
+          {editingId !== null && (
+            <Button
+              variant="ghost"
+              className="rounded-full"
+              onClick={resetForm}
+              disabled={savingCondition}
+            >
+              Cancel edit
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {/* Conditions List */}
+      <div className="rounded-3xl border border-border bg-card p-6 shadow-soft">
+
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h3 className="text-lg font-semibold">
+              All pain conditions
+            </h3>
+
+            <p className="mt-1 text-sm text-muted-foreground">
+              Active conditions appear in the customer booking form.
+            </p>
+          </div>
+
+          <Badge variant="secondary">
+            {conditions.length} total
+          </Badge>
+        </div>
+
+        {loadingConditions ? (
+          <p className="py-8 text-center text-sm text-muted-foreground">
+            Loading pain conditions...
+          </p>
+        ) : conditions.length === 0 ? (
+          <p className="py-8 text-center text-sm text-muted-foreground">
+            No pain conditions have been added yet.
+          </p>
+        ) : (
+          <div className="mt-4 divide-y divide-border">
+
+            {conditions.map((condition) => (
+              <div
+                key={condition.id}
+                className="flex flex-wrap items-center justify-between gap-3 py-4"
+              >
+                <div className="min-w-0">
+                  <div className="font-medium">
+                    {condition.name}
+                  </div>
+
+                  <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                    <span>
+                      Display order: {condition.display_order}
+                    </span>
+
+                    <Badge
+                      variant={
+                        condition.is_active
+                          ? "default"
+                          : "secondary"
+                      }
+                    >
+                      {condition.is_active ? "Active" : "Inactive"}
+                    </Badge>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="rounded-full"
+                    onClick={() => beginEdit(condition)}
+                  >
+                    <Pencil className="mr-1 size-3.5" />
+                    Edit
+                  </Button>
+
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="rounded-full"
+                    onClick={() => void toggleActive(condition)}
+                  >
+                    {condition.is_active
+                      ? "Deactivate"
+                      : "Activate"}
+                  </Button>
+
+                  <Button
+                    size="sm"
+                    variant="destructive"
+                    className="rounded-full"
+                    onClick={() => setDeleteTarget(condition)}
+                  >
+                    <Trash2 className="mr-1 size-3.5" />
+                    Delete
+                  </Button>
+
+                </div>
+              </div>
+            ))}
+
+          </div>
+        )}
+      </div>
+
+      {/* Delete Confirmation */}
+      <AlertDialog
+        open={deleteTarget !== null}
+        onOpenChange={(open) => {
+          if (!open && deletingId === null) {
+            setDeleteTarget(null);
+          }
+        }}
+      >
+        <AlertDialogContent>
+
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Delete this pain condition?
+            </AlertDialogTitle>
+
+            <AlertDialogDescription>
+              {deleteTarget
+                ? `“${deleteTarget.name}” will be permanently deleted if it has never been used in a booking. Conditions linked to existing bookings are protected; deactivate those instead.`
+                : "This action cannot be undone."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deletingId !== null}>
+              Cancel
+            </AlertDialogCancel>
+
+            <AlertDialogAction
+              onClick={(event) => {
+                event.preventDefault();
+                void removeCondition();
+              }}
+              disabled={deletingId !== null}
+            >
+              {deletingId !== null
+                ? "Deleting..."
+                : "Delete condition"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+
+        </AlertDialogContent>
+      </AlertDialog>
+
+    </div>
+  );
+}
+
 
 /* ---------- SETTINGS ---------- */
 function SettingsPanel() {

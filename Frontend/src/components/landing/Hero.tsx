@@ -5,8 +5,12 @@ import { CalendarCheck, FileText, Users, Star, ShieldCheck, HandHeart, Leaf } fr
 import heroAsset1 from "@/assets/hero-therapy.png";
 import heroAsset2 from "@/assets/p1.jpg";
 import heroAsset3 from "@/assets/p2.jpg";
+import { useAuth } from "@/lib/auth";
 
 export function Hero() {
+  const { user } = useAuth();
+  const appointmentPath = user?.role === "admin" ? "/admin-booking" : "/book";
+
   // Carousel: same image 3 times
   const slides = [heroAsset1, heroAsset2, heroAsset3];
   const [active, setActive] = useState(0);
@@ -45,10 +49,10 @@ export function Hero() {
               size="lg"
               className="group relative w-full h-16 rounded-2xl px-7 text-base md:text-lg font-semibold bg-brand-amber text-foreground hover:bg-brand-amber shadow-glow ring-2 ring-brand-amber/60 hover:ring-brand-amber overflow-hidden animate-pulse-glow"
             >
-              <Link to="/book">
+              <Link to={appointmentPath}>
                 <span className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/50 to-transparent group-hover:translate-x-full transition-transform duration-1000" />
                 <CalendarCheck className="size-5 md:size-6" />
-                <span className="relative">Book an Appointment</span>
+                <span className="relative">Book Your Assessment</span>
               </Link>
             </Button>
           </div>
@@ -80,7 +84,7 @@ export function Hero() {
 
         <div className="lg:col-span-6 relative">
           <div className="relative rounded-[2rem] overflow-hidden shadow-glow ring-1 ring-black/5 bg-white">
-            <div className="relative w-full h-[440px] md:h-[600px]">
+            <div className="relative w-full h-[27.5rem] md:h-[37.5rem]">
               {slides.map((src, i) => (
                 <img
                   key={i}
@@ -97,7 +101,7 @@ export function Hero() {
             <div className="absolute top-5 right-5 rounded-2xl bg-white/95 backdrop-blur px-5 py-4 shadow-soft">
               <div className="text-xs text-muted-foreground">Recovery streak</div>
               <div className="text-3xl font-display text-brand-green leading-none mt-1">92%</div>
-              <div className="text-[11px] text-muted-foreground mt-1">
+              <div className="text-[0.6875rem] text-muted-foreground mt-1">
                 Patients pain-free in 6 weeks
               </div>
             </div>
@@ -163,7 +167,7 @@ function StatCard({
       </div>
       <div className="mt-3 text-center text-2xl font-display">{value}</div>
       <div className="text-center text-xs text-muted-foreground mt-0.5">{label}</div>
-      <div className={`mx-auto mt-2 h-[3px] w-8 rounded-full ${bar}`} />
+      <div className={`mx-auto mt-2 h-[0.1875rem] w-8 rounded-full ${bar}`} />
     </div>
   );
 }

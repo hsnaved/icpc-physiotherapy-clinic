@@ -1,3 +1,7 @@
+"""ICPC physiotherapy clinic backend module: app > models > booking.
+
+This module contains the implementation for this backend area and exposes its public symbols for use by other application components."""
+
 
 from datetime import datetime, timezone
 
@@ -19,10 +23,31 @@ from app.enums.booking_status import BookingStatus
 
 
 def get_current_utc_time():
+    """Retrieve current utc time.
+
+    Returns:
+        The result produced by this operation.
+    """
     return datetime.now(timezone.utc)
 
 
 class Booking(Base):
+    """Data model or API component named Booking, based on Base.
+
+    Attributes:
+        id (Mapped[int]): Stores the id value for this component.
+        patient_id (Mapped[int]): Stores the patient id value for this component.
+        slot_id (Mapped[int]): Stores the slot id value for this component.
+        pain_condition_id (Mapped[int]): Stores the pain condition id value for this component.
+        other_pain_description (Mapped[str | None]): Stores the other pain description value for this component.
+        referral_doctor (Mapped[str | None]): Stores the referral doctor value for this component.
+        notes (Mapped[str | None]): Stores the notes value for this component.
+        status (Mapped[BookingStatus]): Stores the status value for this component.
+        admin_notes (Mapped[str | None]): Stores the admin notes value for this component.
+        cancellation_reason (Mapped[str | None]): Stores the cancellation reason value for this component.
+        created_at (Mapped[datetime]): Stores the created at value for this component.
+        updated_at (Mapped[datetime]): Stores the updated at value for this component.
+    """
     __tablename__ = "bookings"
 
     __table_args__ = (
